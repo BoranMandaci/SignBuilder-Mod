@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "自動",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "使用主螢幕對齊方式",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "左鍵: 編輯文字投影片",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "右鍵: 變更為動畫"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "右鍵: 變更為動畫",
+  "gui.signbuilder.lcd.access.btn_public": "權限: 公開",
+  "gui.signbuilder.lcd.access.btn_locked": "權限: 鎖定",
+  "gui.signbuilder.lcd.access.title": "LCD 存取與權限",
+  "gui.signbuilder.lcd.access.owner": "擁有者: %s",
+  "gui.signbuilder.lcd.access.mode_public": "公開",
+  "gui.signbuilder.lcd.access.mode_locked": "鎖定",
+  "gui.signbuilder.lcd.access.desc_public": "任何玩家都可以編輯與綁定此 LCD 螢幕。",
+  "gui.signbuilder.lcd.access.desc_locked": "僅擁有者、授權玩家與管理員可以互動。",
+  "gui.signbuilder.lcd.access.allowed_title": "授權玩家 (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "玩家名稱...",
+  "gui.signbuilder.lcd.access.add": "+ 新增",
+  "gui.signbuilder.lcd.access.empty_hint": "尚未新增其他玩家。",
+  "gui.signbuilder.lcd.access.admin_note": "擁有者與伺服器管理員始終擁有權限。",
+  "gui.signbuilder.lcd.access.readonly_note": "僅擁有者或管理員可更改存取設定。",
+  "gui.signbuilder.lcd.access.apply": "套用",
+  "message.signbuilder.lcd.locked": "此 LCD 螢幕已鎖定！",
+  "message.signbuilder.lcd.locked_by": "此 LCD 螢幕已被 %s 鎖定！"
 }

@@ -84,6 +84,11 @@ public class LcdScreenScreen extends Screen {
     private int visualTab = 0;
     private int visualPage = 0;
 
+    private boolean accessLocked = false;
+    private String accessOwnerName = "";
+    private boolean canManageAccess = true;
+    private final List<String> allowedPlayers = new ArrayList<>();
+
     private boolean loopEnabled = false;
     private boolean loopShuffle = false;
     private int loopTransition = 1;
@@ -251,6 +256,31 @@ public class LcdScreenScreen extends Screen {
             "gui.signbuilder.lcd.mode.rainbow",
             "gui.signbuilder.lcd.mode.auto_scroll"
     };
+
+    public LcdScreenScreen(BlockPos masterPos, String text, int mode, int mode2, int align, int speed, int fontSize, int color, boolean rainbow, boolean glow,
+                           int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR, int fontStyle, int visualAnim,
+                           int widthBlocks, int heightBlocks, int storageMonitorMode, int storageStyle,
+                           int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
+                           boolean loopEnabled, boolean loopShuffle, int loopTransition,
+                           int[] loopAnims, int[] loopDurations, int[] loopColors,
+                           String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns,
+                           boolean accessLocked, String ownerName, boolean canManageAccess, List<String> allowedPlayers) {
+        this(masterPos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR, fontStyle, visualAnim,
+                widthBlocks, heightBlocks, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
+                loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
+                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns);
+        this.accessLocked = accessLocked;
+        this.accessOwnerName = ownerName != null ? ownerName : "";
+        this.canManageAccess = canManageAccess;
+        this.allowedPlayers.clear();
+        if (allowedPlayers != null) {
+            for (String p : allowedPlayers) {
+                if (p != null && !p.isBlank() && this.allowedPlayers.size() < LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS) {
+                    this.allowedPlayers.add(p.trim());
+                }
+            }
+        }
+    }
 
     public LcdScreenScreen(BlockPos masterPos, String text, int mode, int mode2, int align, int speed, int fontSize, int color, boolean rainbow, boolean glow,
                            int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR, int fontStyle, int visualAnim,
@@ -554,17 +584,48 @@ public class LcdScreenScreen extends Screen {
 
         int bottomY = panelY + 231;
         this.addRenderableWidget(new ModernActionButton(
-                panelX + 14, bottomY, 162, 20,
+                panelX + 14, bottomY, 104, 20,
                 Component.translatable("gui.signbuilder.lcd.save"),
                 this::saveAndClose,
                 0xFF103A25, 0xFF00FF7F, 0xFFFFFFFF
         ));
         this.addRenderableWidget(new ModernActionButton(
-                panelX + 180, bottomY, 162, 20,
+                panelX + 122, bottomY, 112, 20,
+                Component.translatable(this.accessLocked
+                        ? "gui.signbuilder.lcd.access.btn_locked"
+                        : "gui.signbuilder.lcd.access.btn_public"),
+                this::openAccessScreen,
+                this.accessLocked ? 0xFF3A1A14 : 0xFF102A36,
+                this.accessLocked ? 0xFFFF6644 : 0xFF00E5FF,
+                0xFFFFFFFF
+        ));
+        this.addRenderableWidget(new ModernActionButton(
+                panelX + 238, bottomY, 104, 20,
                 Component.translatable("gui.signbuilder.lcd.cancel"),
                 this::onClose,
                 0xFF26303B, 0xFF546477, 0xFFD4E0EE
         ));
+    }
+
+    private void openAccessScreen() {
+        syncInputsToState();
+        syncStepTextInputsToState();
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(new LcdAccessScreen(
+                    this,
+                    this.accessLocked,
+                    this.accessOwnerName,
+                    this.canManageAccess,
+                    this.allowedPlayers,
+                    (newLocked, newAllowed) -> {
+                        this.accessLocked = newLocked;
+                        this.allowedPlayers.clear();
+                        if (newAllowed != null) {
+                            this.allowedPlayers.addAll(newAllowed);
+                        }
+                    }
+            ));
+        }
     }
 
     private void switchTextTab(int newTab) {
@@ -2702,7 +2763,10 @@ public class LcdScreenScreen extends Screen {
                 buildLoopTexts2Array(),
                 buildLoopModes1Array(),
                 buildLoopModes2Array(),
-                buildLoopAlignsArray()
+                buildLoopAlignsArray(),
+                this.canManageAccess,
+                this.accessLocked,
+                this.allowedPlayers
         ));
     }
 

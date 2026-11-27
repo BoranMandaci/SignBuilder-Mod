@@ -1,11 +1,15 @@
 package com.boran.signbuilder.block;
 
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
+import com.boran.signbuilder.config.SignBuilderConfig;
 import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -192,6 +196,30 @@ public class LcdScreenBlock extends Block implements EntityBlock {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
 
+        Player placerPlayer = context.getPlayer();
+        if (placerPlayer != null) {
+            Direction[] checkDirs = {
+                    getScreenUpDir(facing, face),
+                    getScreenDownDir(facing, face),
+                    getScreenLeftDir(facing, face),
+                    getScreenRightDir(facing, face)
+            };
+            for (Direction d : checkDirs) {
+                if (isConnectedNeighbor(level, pos, d, facing, face)) {
+                    BlockPos nPos = pos.relative(d);
+                    BlockState nState = level.getBlockState(nPos);
+                    BlockPos nMaster = getMasterPos(level, nPos, nState);
+                    if (level.getBlockEntity(nMaster) instanceof LcdScreenBlockEntity masterLcd && !masterLcd.canInteract(placerPlayer)) {
+                        if (!level.isClientSide()) {
+                            placerPlayer.displayClientMessage(masterLcd.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                            level.playSound(null, nPos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                        }
+                        return null;
+                    }
+                }
+            }
+        }
+
         return this.defaultBlockState()
                 .setValue(FACING, facing)
                 .setValue(FACE, face)
@@ -230,15 +258,41 @@ public class LcdScreenBlock extends Block implements EntityBlock {
                 getScreenRightDir(facing, face)
         };
 
+        boolean copiedFromNeighbor = false;
+
         for (Direction d : neighborDirs) {
             BlockPos nPos = pos.relative(d);
             if (isConnectedNeighbor(level, pos, d, facing, face)) {
-                BlockEntity sourceBe = level.getBlockEntity(nPos);
+                BlockState nState = level.getBlockState(nPos);
+                BlockPos nMasterPos = getMasterPos(level, nPos, nState);
+                BlockEntity sourceBe = level.getBlockEntity(nMasterPos);
+                if (!(sourceBe instanceof LcdScreenBlockEntity sourceLcd) || (sourceLcd.getText().isEmpty() && sourceLcd.getTheme() == 0 && sourceLcd.getVisualAnim() == 0 && sourceLcd.getOwnerUuid() == null)) {
+                    sourceBe = level.getBlockEntity(nPos);
+                }
                 BlockEntity myBe = level.getBlockEntity(pos);
                 if (sourceBe instanceof LcdScreenBlockEntity neighborLcd && myBe instanceof LcdScreenBlockEntity myLcd) {
                     myLcd.copyFrom(neighborLcd);
+                    myLcd.setChanged();
+                    myLcd.sync();
+                    BlockPos newMasterPos = getMasterPos(level, pos, state);
+                    if (!newMasterPos.equals(pos) && level.getBlockEntity(newMasterPos) instanceof LcdScreenBlockEntity newMasterLcd) {
+                        newMasterLcd.copyFrom(neighborLcd);
+                        newMasterLcd.setChanged();
+                        newMasterLcd.sync();
+                    }
+                    copiedFromNeighbor = true;
                     break;
                 }
+            }
+        }
+
+        if (!copiedFromNeighbor && placer instanceof Player player) {
+            BlockEntity myBe = level.getBlockEntity(pos);
+            if (myBe instanceof LcdScreenBlockEntity myLcd) {
+                myLcd.setOwner(player.getUUID(), player.getGameProfile() != null ? player.getGameProfile().getName() : "");
+                myLcd.setLocked(SignBuilderConfig.isDefaultLcdLocked());
+                myLcd.setChanged();
+                myLcd.sync();
             }
         }
     }
@@ -287,6 +341,17 @@ public class LcdScreenBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        if (level instanceof Level realLevel) {
+            BlockPos masterPos = getMasterPos(realLevel, pos, state);
+            if (realLevel.getBlockEntity(masterPos) instanceof LcdScreenBlockEntity lcdBe && !lcdBe.canBreak(player)) {
+                return 0.0f;
+            }
+        }
+        return super.getDestroyProgress(state, player, level, pos);
+    }
+
+    @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof com.boran.signbuilder.item.StorageLinkerItem) {
@@ -303,9 +368,17 @@ public class LcdScreenBlock extends Block implements EntityBlock {
         }
 
         BlockPos masterPos = getMasterPos(level, pos, state);
-        if (level.isClientSide()) {
-            BlockEntity be = level.getBlockEntity(masterPos);
-            if (be instanceof LcdScreenBlockEntity lcdBe) {
+        BlockEntity be = level.getBlockEntity(masterPos);
+        if (be instanceof LcdScreenBlockEntity lcdBe) {
+            if (!lcdBe.canInteract(player)) {
+                if (!level.isClientSide() && player != null) {
+                    player.displayClientMessage(lcdBe.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                    level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                }
+                return InteractionResult.FAIL;
+            }
+
+            if (level.isClientSide()) {
                 int[] dims = getScreenDimensions(level, masterPos, state.getValue(FACING), state.getValue(FACE));
 
                 EnvExecutor.runInEnv(Env.CLIENT, () -> () -> com.boran.signbuilder.client.ClientHooks.openLcdScreen(
@@ -343,7 +416,11 @@ public class LcdScreenBlock extends Block implements EntityBlock {
                         lcdBe.getLoopTexts2(),
                         lcdBe.getLoopModes1(),
                         lcdBe.getLoopModes2(),
-                        lcdBe.getLoopAligns()
+                        lcdBe.getLoopAligns(),
+                        lcdBe.isLocked(),
+                        lcdBe.getOwnerName(),
+                        lcdBe.canManageAccess(player),
+                        lcdBe.getAllowedPlayers()
                 ));
             }
         }

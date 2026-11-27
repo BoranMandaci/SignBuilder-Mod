@@ -24,6 +24,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 @Mod("signbuilder")
 public class SignBuilderForge {
     public SignBuilderForge() {
+        com.boran.signbuilder.util.StorageAccess.setPlatformProvider(new ForgeStorageProvider());
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         EventBuses.registerModEventBus("signbuilder", modEventBus);
         SignBuilder.init();
