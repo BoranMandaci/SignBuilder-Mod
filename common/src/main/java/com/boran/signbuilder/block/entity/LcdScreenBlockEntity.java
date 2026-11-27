@@ -1,6 +1,7 @@
 package com.boran.signbuilder.block.entity;
 
 import com.boran.signbuilder.block.LcdScreenBlock;
+import com.boran.signbuilder.util.StorageAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -12,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
@@ -24,8 +25,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -919,23 +922,25 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
 
         double maxDistSq = MAX_LINK_DISTANCE * MAX_LINK_DISTANCE;
-        Set<BlockPos> visitedHalves = new HashSet<>();
+        Set<BlockPos> visitedPositions = new HashSet<>();
+        Set<Object> visitedIdentities = Collections.newSetFromMap(new IdentityHashMap<>());
 
         for (BlockPos sPos : this.linkedStoragePositions) {
             if (sPos == null) continue;
             if (this.worldPosition.distSqr(sPos) > maxDistSq) continue;
             if (!level.isLoaded(sPos)) continue;
-            if (!visitedHalves.add(sPos)) continue;
+            if (!visitedPositions.add(sPos)) continue;
+
+            BlockPos controllerPos = StorageAccess.getMultiblockControllerPos(level, sPos);
+            if (controllerPos != null && !controllerPos.equals(sPos) && !visitedPositions.add(controllerPos)) continue;
 
             BlockState targetState = level.getBlockState(sPos);
-            Container container = null;
             BlockPos minPos = sPos.immutable();
             BlockPos maxPos = sPos.immutable();
 
-            if (targetState.getBlock() instanceof ChestBlock chestBlock) {
+            if (targetState.getBlock() instanceof ChestBlock) {
                 if (targetState.hasProperty(ChestBlock.TYPE) && targetState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
                     BlockPos otherHalf = sPos.relative(ChestBlock.getConnectedDirection(targetState));
-                    visitedHalves.add(otherHalf);
                     minPos = new BlockPos(
                             Math.min(sPos.getX(), otherHalf.getX()),
                             Math.min(sPos.getY(), otherHalf.getY()),
@@ -947,26 +952,21 @@ public class LcdScreenBlockEntity extends BlockEntity {
                             Math.max(sPos.getZ(), otherHalf.getZ())
                     );
                 }
-                container = ChestBlock.getContainer(chestBlock, targetState, level, sPos, true);
-            } else {
-                BlockEntity targetBe = level.getBlockEntity(sPos);
-                if (targetBe instanceof Container c) {
-                    container = c;
-                }
             }
 
-            if (container != null) {
-                int matchedCount = 0;
-                int cSize = container.getContainerSize();
-                for (int i = 0; i < cSize; i++) {
-                    ItemStack slotStack = container.getItem(i);
-                    if (!slotStack.isEmpty() && matchesTargetItem(slotStack, target)) {
-                        matchedCount += slotStack.getCount();
-                    }
+            StorageAccess.StorageViewHandle handle = StorageAccess.openStorage(level, sPos, visitedPositions);
+            if (handle == null) continue;
+            Object identityKey = handle.identityKey();
+            if (identityKey != null && !visitedIdentities.add(identityKey)) continue;
+
+            long[] matchedCount = {0L};
+            handle.forEachSlot((slotStack, count, slotCap) -> {
+                if (count > 0 && !slotStack.isEmpty() && matchesTargetItem(slotStack, target)) {
+                    matchedCount[0] += count;
                 }
-                if (matchedCount > 0) {
-                    found.add(new LocatedContainer(minPos, maxPos, matchedCount));
-                }
+            });
+            if (matchedCount[0] > 0L) {
+                found.add(new LocatedContainer(minPos, maxPos, StorageAccess.clampLongToInt(matchedCount[0])));
             }
         }
 
@@ -983,7 +983,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     public static void serverTick(Level level, BlockPos pos, BlockState state, LcdScreenBlockEntity entity) {
         if (level.isClientSide()) return;
         if (entity.linkedStoragePositions.isEmpty()) return;
-        if (level.getGameTime() % 10L != 0L) return;
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), 10L) != 0L) return;
 
         BlockPos masterPos = LcdScreenBlock.getMasterPos(level, pos, state);
         if (!pos.equals(masterPos)) return;
@@ -995,47 +995,39 @@ public class LcdScreenBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide() || this.linkedStoragePositions.isEmpty()) return;
 
         double maxDistSq = MAX_LINK_DISTANCE * MAX_LINK_DISTANCE;
-        List<Container> containers = new ArrayList<>(this.linkedStoragePositions.size());
-        Set<BlockPos> visitedHalves = new HashSet<>();
+        List<StorageAccess.StorageViewHandle> handles = new ArrayList<>(this.linkedStoragePositions.size());
+        Set<BlockPos> visitedPositions = new HashSet<>();
+        Set<Object> visitedIdentities = Collections.newSetFromMap(new IdentityHashMap<>());
 
         for (BlockPos sPos : this.linkedStoragePositions) {
             if (sPos == null) continue;
             if (this.worldPosition.distSqr(sPos) > maxDistSq) continue;
             if (!level.isLoaded(sPos)) continue;
-            if (!visitedHalves.add(sPos)) continue;
+            if (!visitedPositions.add(sPos)) continue;
 
-            BlockState targetState = level.getBlockState(sPos);
-            Container container = null;
-            if (targetState.getBlock() instanceof ChestBlock chestBlock) {
-                if (targetState.hasProperty(ChestBlock.TYPE) && targetState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-                    BlockPos otherHalf = sPos.relative(ChestBlock.getConnectedDirection(targetState));
-                    visitedHalves.add(otherHalf);
-                }
-                container = ChestBlock.getContainer(chestBlock, targetState, level, sPos, true);
-            } else {
-                BlockEntity targetBe = level.getBlockEntity(sPos);
-                if (targetBe instanceof Container c) {
-                    container = c;
-                }
-            }
+            BlockPos controllerPos = StorageAccess.getMultiblockControllerPos(level, sPos);
+            if (controllerPos != null && !controllerPos.equals(sPos) && !visitedPositions.add(controllerPos)) continue;
 
-            if (container != null) {
-                containers.add(container);
-            }
+            StorageAccess.StorageViewHandle handle = StorageAccess.openStorage(level, sPos, visitedPositions);
+            if (handle == null) continue;
+            Object identityKey = handle.identityKey();
+            if (identityKey != null && !visitedIdentities.add(identityKey)) continue;
+
+            handles.add(handle);
         }
 
-        if (containers.isEmpty()) return;
+        if (handles.isEmpty()) return;
 
         int totalSlots = 0;
-        for (Container c : containers) {
-            totalSlots += c.getContainerSize();
+        for (StorageAccess.StorageViewHandle h : handles) {
+            totalSlots += h.slotCount();
         }
 
-        int totalItems = 0;
-        int maxCap = 0;
-        int filledSlots = 0;
-        double slotRatioSum = 0.0;
-        boolean allFilledMaxed = true;
+        long[] totalItemsRef = {0L};
+        long[] maxCapRef = {0L};
+        int[] filledSlotsRef = {0};
+        double[] slotRatioSumRef = {0.0};
+        boolean[] allFilledMaxedRef = {true};
         int slotArrayLen = Math.min(totalSlots, MAX_SYNCED_SLOTS);
         byte[] slotFills = new byte[slotArrayLen];
         int[] rawSlotAggIdx = new int[slotArrayLen];
@@ -1043,32 +1035,33 @@ public class LcdScreenBlockEntity extends BlockEntity {
         int[] slotCounts = new int[slotArrayLen];
 
         List<AggregatedItem> rawAggList = new ArrayList<>();
-        int globalSlotIdx = 0;
+        Map<Item, List<Integer>> aggIndicesByItem = new IdentityHashMap<>();
+        int[] globalSlotIdxRef = {0};
 
-        for (Container container : containers) {
-            int cSize = container.getContainerSize();
-            int containerLimit = Math.max(1, container.getMaxStackSize());
-            for (int i = 0; i < cSize; i++) {
-                ItemStack stack = container.getItem(i);
-                if (!stack.isEmpty()) {
-                    int count = stack.getCount();
-                    int maxStack = Math.max(1, Math.min(containerLimit, stack.getMaxStackSize()));
-                    totalItems += count;
-                    filledSlots++;
-                    maxCap += maxStack;
+        for (StorageAccess.StorageViewHandle handle : handles) {
+            handle.forEachSlot((stack, count, slotCap) -> {
+                int slotIdx = globalSlotIdxRef[0];
+                int safeCap = Math.max(1, slotCap);
+                if (count > 0 && stack != null && !stack.isEmpty()) {
+                    totalItemsRef[0] += count;
+                    filledSlotsRef[0]++;
+                    maxCapRef[0] += safeCap;
 
-                    double ratio = Math.min(1.0, (double) count / (double) maxStack);
-                    slotRatioSum += ratio;
-                    if (count < maxStack) {
-                        allFilledMaxed = false;
+                    double ratio = Math.min(1.0, (double) count / (double) safeCap);
+                    slotRatioSumRef[0] += ratio;
+                    if (count < safeCap) {
+                        allFilledMaxedRef[0] = false;
                     }
 
                     int foundIdx = -1;
-                    for (int k = 0; k < rawAggList.size(); k++) {
-                        AggregatedItem cand = rawAggList.get(k);
-                        if (matchesTargetItem(cand.repStack, stack)) {
-                            foundIdx = k;
-                            break;
+                    List<Integer> bucket = aggIndicesByItem.get(stack.getItem());
+                    if (bucket != null) {
+                        for (int k = 0; k < bucket.size(); k++) {
+                            int idx = bucket.get(k);
+                            if (matchesTargetItem(rawAggList.get(idx).repStack, stack)) {
+                                foundIdx = idx;
+                                break;
+                            }
                         }
                     }
 
@@ -1084,22 +1077,29 @@ public class LcdScreenBlockEntity extends BlockEntity {
                         agg = new AggregatedItem(cleanCopy, hoverName);
                         foundIdx = rawAggList.size();
                         rawAggList.add(agg);
+                        aggIndicesByItem.computeIfAbsent(stack.getItem(), ignored -> new ArrayList<>(2)).add(foundIdx);
                     }
-                    agg.totalCount += count;
+                    agg.totalCount = StorageAccess.clampLongToInt((long) agg.totalCount + (long) count);
                     agg.slotUnits += ratio;
 
-                    if (globalSlotIdx < slotArrayLen) {
-                        int cellPct = (count >= maxStack) ? 100 : Math.max(1, Math.min(99, (int) Math.round(ratio * 100.0)));
-                        slotFills[globalSlotIdx] = (byte) cellPct;
-                        slotCounts[globalSlotIdx] = count;
-                        rawSlotAggIdx[globalSlotIdx] = foundIdx;
+                    if (slotIdx < slotArrayLen) {
+                        int cellPct = (count >= safeCap) ? 100 : Math.max(1, Math.min(99, (int) Math.round(ratio * 100.0)));
+                        slotFills[slotIdx] = (byte) cellPct;
+                        slotCounts[slotIdx] = count;
+                        rawSlotAggIdx[slotIdx] = foundIdx;
                     }
                 } else {
-                    maxCap += containerLimit;
+                    maxCapRef[0] += safeCap;
                 }
-                globalSlotIdx++;
-            }
+                globalSlotIdxRef[0] = slotIdx + 1;
+            });
         }
+
+        int totalItems = StorageAccess.clampLongToInt(totalItemsRef[0]);
+        int maxCap = StorageAccess.clampLongToInt(maxCapRef[0]);
+        int filledSlots = filledSlotsRef[0];
+        double slotRatioSum = slotRatioSumRef[0];
+        boolean allFilledMaxed = allFilledMaxedRef[0];
 
         int computedPercent;
         if (totalSlots <= 0 || totalItems <= 0) {
