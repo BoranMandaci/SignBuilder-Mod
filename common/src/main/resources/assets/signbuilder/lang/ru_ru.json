@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Авто",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Использовать выравнивание главного экрана",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "ЛКМ: Редактировать слайд текста",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "ПКМ: Заменить на анимацию"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "ПКМ: Заменить на анимацию",
+  "gui.signbuilder.lcd.access.btn_public": "Доступ: Открыт",
+  "gui.signbuilder.lcd.access.btn_locked": "Доступ: Закрыт",
+  "gui.signbuilder.lcd.access.title": "Доступ и права LCD",
+  "gui.signbuilder.lcd.access.owner": "Владелец: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Общий",
+  "gui.signbuilder.lcd.access.mode_locked": "Закрыт",
+  "gui.signbuilder.lcd.access.desc_public": "Любой игрок может изменять и связывать этот LCD-экран.",
+  "gui.signbuilder.lcd.access.desc_locked": "Доступ только у владельца, доверенных игроков и админов.",
+  "gui.signbuilder.lcd.access.allowed_title": "Доверенные игроки (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Ник игрока...",
+  "gui.signbuilder.lcd.access.add": "+ Доб.",
+  "gui.signbuilder.lcd.access.empty_hint": "Дополнительные игроки не добавлены.",
+  "gui.signbuilder.lcd.access.admin_note": "Владелец и админы сервера всегда имеют доступ.",
+  "gui.signbuilder.lcd.access.readonly_note": "Менять права может только владелец или админ.",
+  "gui.signbuilder.lcd.access.apply": "Применить",
+  "message.signbuilder.lcd.locked": "Этот LCD-экран заблокирован!",
+  "message.signbuilder.lcd.locked_by": "Этот LCD-экран заблокирован игроком %s!"
 }

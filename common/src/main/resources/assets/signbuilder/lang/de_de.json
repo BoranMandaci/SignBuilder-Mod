@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Auto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Standard-Bildschirmausrichtung verwenden",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Linksklick: Textfolie bearbeiten",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Rechtsklick: Zu Animation wechseln"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Rechtsklick: Zu Animation wechseln",
+  "gui.signbuilder.lcd.access.btn_public": "Zugriff: Offen",
+  "gui.signbuilder.lcd.access.btn_locked": "Zugriff: Gesperrt",
+  "gui.signbuilder.lcd.access.title": "LCD-Zugriff & Berechtigungen",
+  "gui.signbuilder.lcd.access.owner": "Besitzer: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Öffentlich",
+  "gui.signbuilder.lcd.access.mode_locked": "Gesperrt",
+  "gui.signbuilder.lcd.access.desc_public": "Jeder kann diesen LCD-Bildschirm öffnen und bearbeiten.",
+  "gui.signbuilder.lcd.access.desc_locked": "Nur Besitzer, erlaubte Spieler und Admins haben Zugriff.",
+  "gui.signbuilder.lcd.access.allowed_title": "Erlaubte Spieler (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Spielername...",
+  "gui.signbuilder.lcd.access.add": "+ Hinzu",
+  "gui.signbuilder.lcd.access.empty_hint": "Noch keine weiteren Spieler hinzugefügt.",
+  "gui.signbuilder.lcd.access.admin_note": "Besitzer und Server-Admins haben immer Zugriff.",
+  "gui.signbuilder.lcd.access.readonly_note": "Nur Besitzer oder Admins können dies ändern.",
+  "gui.signbuilder.lcd.access.apply": "Übernehmen",
+  "message.signbuilder.lcd.locked": "Dieser LCD-Bildschirm ist gesperrt!",
+  "message.signbuilder.lcd.locked_by": "Dieser LCD-Bildschirm ist von %s gesperrt!"
 }

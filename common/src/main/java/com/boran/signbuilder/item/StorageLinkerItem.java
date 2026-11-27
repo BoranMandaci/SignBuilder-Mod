@@ -195,6 +195,13 @@ public class StorageLinkerItem extends Item {
 
             BlockEntity be = level.getBlockEntity(masterPos);
             if (be instanceof LcdScreenBlockEntity lcdBe) {
+                if (!lcdBe.canInteract(player)) {
+                    if (player != null) {
+                        player.displayClientMessage(lcdBe.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                        level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                    }
+                    return InteractionResult.FAIL;
+                }
                 lcdBe.setLinkedStoragePositions(inRange);
                 lcdBe.setVisualAnim(0);
                 lcdBe.setStorageMonitorMode(1);

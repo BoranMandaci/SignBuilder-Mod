@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Oto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Ana ekran hizalamasını kullan",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Sol Tık: Metin slaytını düzenle",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Sağ Tık: Animasyona dönüştür"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Sağ Tık: Animasyona dönüştür",
+  "gui.signbuilder.lcd.access.btn_public": "Erişim: Açık",
+  "gui.signbuilder.lcd.access.btn_locked": "Erişim: Kilitli",
+  "gui.signbuilder.lcd.access.title": "LCD Erişim ve İzinler",
+  "gui.signbuilder.lcd.access.owner": "Sahip: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Herkese Açık",
+  "gui.signbuilder.lcd.access.mode_locked": "Kilitli",
+  "gui.signbuilder.lcd.access.desc_public": "Herkes bu LCD ekranı düzenleyebilir ve bağlayabilir.",
+  "gui.signbuilder.lcd.access.desc_locked": "Sadece sahip, izinli oyuncular ve yetkililer etkileşime geçebilir.",
+  "gui.signbuilder.lcd.access.allowed_title": "İzinli Oyuncular (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Oyuncu adı...",
+  "gui.signbuilder.lcd.access.add": "+ Ekle",
+  "gui.signbuilder.lcd.access.empty_hint": "Henüz izinli oyuncu eklenmedi.",
+  "gui.signbuilder.lcd.access.admin_note": "Ekran sahibi ve sunucu yetkilileri her zaman erişebilir.",
+  "gui.signbuilder.lcd.access.readonly_note": "Erişim ayarlarını yalnızca sahip veya yetkili değiştirebilir.",
+  "gui.signbuilder.lcd.access.apply": "Uygula",
+  "message.signbuilder.lcd.locked": "Bu LCD ekran kilitli!",
+  "message.signbuilder.lcd.locked_by": "Bu LCD ekran %s tarafından kilitlenmiş!"
 }

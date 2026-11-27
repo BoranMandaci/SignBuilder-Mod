@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Auto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Use main screen alignment",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Left Click: Edit text slide",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Right Click: Change to animation"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Right Click: Change to animation",
+  "gui.signbuilder.lcd.access.btn_public": "Access: Public",
+  "gui.signbuilder.lcd.access.btn_locked": "Access: Locked",
+  "gui.signbuilder.lcd.access.title": "LCD Access & Permissions",
+  "gui.signbuilder.lcd.access.owner": "Owner: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Public",
+  "gui.signbuilder.lcd.access.mode_locked": "Locked",
+  "gui.signbuilder.lcd.access.desc_public": "Anyone can open, edit, and link this LCD screen.",
+  "gui.signbuilder.lcd.access.desc_locked": "Only the owner, allowed players, and admins can interact.",
+  "gui.signbuilder.lcd.access.allowed_title": "Allowed Players (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Player username...",
+  "gui.signbuilder.lcd.access.add": "+ Add",
+  "gui.signbuilder.lcd.access.empty_hint": "No extra players added yet.",
+  "gui.signbuilder.lcd.access.admin_note": "Owner and server admins always have access.",
+  "gui.signbuilder.lcd.access.readonly_note": "Only the owner or an admin can edit access settings.",
+  "gui.signbuilder.lcd.access.apply": "Apply",
+  "message.signbuilder.lcd.locked": "This LCD screen is locked!",
+  "message.signbuilder.lcd.locked_by": "This LCD screen is locked by %s!"
 }

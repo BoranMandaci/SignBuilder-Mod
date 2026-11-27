@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Auto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Usar alinhamento da tela principal",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Clique esq.: Editar slide de texto",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clique dir.: Mudar para animação"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clique dir.: Mudar para animação",
+  "gui.signbuilder.lcd.access.btn_public": "Acesso: Público",
+  "gui.signbuilder.lcd.access.btn_locked": "Acesso: Trancado",
+  "gui.signbuilder.lcd.access.title": "Acesso e Permissões do LCD",
+  "gui.signbuilder.lcd.access.owner": "Dono: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Público",
+  "gui.signbuilder.lcd.access.mode_locked": "Trancado",
+  "gui.signbuilder.lcd.access.desc_public": "Qualquer pessoa pode editar e vincular esta tela LCD.",
+  "gui.signbuilder.lcd.access.desc_locked": "Apenas o dono, jogadores permitidos e admins podem interagir.",
+  "gui.signbuilder.lcd.access.allowed_title": "Jogadores Permitidos (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Nome do jogador...",
+  "gui.signbuilder.lcd.access.add": "+ Adic.",
+  "gui.signbuilder.lcd.access.empty_hint": "Nenhum jogador adicionado ainda.",
+  "gui.signbuilder.lcd.access.admin_note": "O dono e admins do servidor sempre têm acesso.",
+  "gui.signbuilder.lcd.access.readonly_note": "Apenas o dono ou um admin pode alterar as permissões.",
+  "gui.signbuilder.lcd.access.apply": "Aplicar",
+  "message.signbuilder.lcd.locked": "Esta tela LCD está trancada!",
+  "message.signbuilder.lcd.locked_by": "Esta tela LCD foi trancada por %s!"
 }

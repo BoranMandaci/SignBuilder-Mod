@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "자동",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "기본 화면 정렬 사용",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "좌클릭: 텍스트 슬라이드 편집",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "우클릭: 애니메이션으로 변경"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "우클릭: 애니메이션으로 변경",
+  "gui.signbuilder.lcd.access.btn_public": "접근: 공개",
+  "gui.signbuilder.lcd.access.btn_locked": "접근: 잠김",
+  "gui.signbuilder.lcd.access.title": "LCD 접근 및 권한",
+  "gui.signbuilder.lcd.access.owner": "소유자: %s",
+  "gui.signbuilder.lcd.access.mode_public": "공개",
+  "gui.signbuilder.lcd.access.mode_locked": "잠김",
+  "gui.signbuilder.lcd.access.desc_public": "누구나 이 LCD 화면을 편집하고 연결할 수 있습니다.",
+  "gui.signbuilder.lcd.access.desc_locked": "소유자, 허용된 플레이어 및 관리자만 상호작용할 수 있습니다.",
+  "gui.signbuilder.lcd.access.allowed_title": "허용된 플레이어 (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "플레이어 이름...",
+  "gui.signbuilder.lcd.access.add": "+ 추가",
+  "gui.signbuilder.lcd.access.empty_hint": "추가된 플레이어가 없습니다.",
+  "gui.signbuilder.lcd.access.admin_note": "소유자와 서버 관리자는 항상 접근할 수 있습니다.",
+  "gui.signbuilder.lcd.access.readonly_note": "소유자 또는 관리자만 권한을 변경할 수 있습니다.",
+  "gui.signbuilder.lcd.access.apply": "적용",
+  "message.signbuilder.lcd.locked": "이 LCD 화면은 잠겨 있습니다!",
+  "message.signbuilder.lcd.locked_by": "이 LCD 화면은 %s에 의해 잠겨 있습니다!"
 }

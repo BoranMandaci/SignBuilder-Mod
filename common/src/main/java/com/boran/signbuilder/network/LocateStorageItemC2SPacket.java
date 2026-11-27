@@ -63,6 +63,11 @@ public class LocateStorageItemC2SPacket implements CustomPacketPayload {
 
         BlockPos masterPos = LcdScreenBlock.getMasterPos(level, this.pos, state);
         if (!(level.getBlockEntity(masterPos) instanceof LcdScreenBlockEntity masterBe)) return;
+        if (!masterBe.canInteract(player)) {
+            player.displayClientMessage(masterBe.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+            level.playSound(null, this.pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+            return;
+        }
 
         List<LcdScreenBlockEntity.LocatedContainer> results = masterBe.locateItemInContainers(level, this.targetStack);
         String itemName = this.targetStack.getHoverName().getString();

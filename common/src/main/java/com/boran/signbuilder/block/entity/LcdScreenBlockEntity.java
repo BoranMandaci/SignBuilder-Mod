@@ -1,6 +1,7 @@
 package com.boran.signbuilder.block.entity;
 
 import com.boran.signbuilder.block.LcdScreenBlock;
+import com.boran.signbuilder.config.SignBuilderConfig;
 import com.boran.signbuilder.util.StorageAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -8,11 +9,13 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -32,6 +35,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class LcdScreenBlockEntity extends BlockEntity {
 
@@ -69,8 +73,15 @@ public class LcdScreenBlockEntity extends BlockEntity {
     public static final int MAX_SYNCED_ITEMS = 256;
     public static final int MAX_SYNCED_SLOTS = 216;
     public static final int MAX_WATCHLIST_ITEMS = 24;
+    public static final int MAX_ALLOWED_PLAYERS = 16;
     private static final int FLOW_RING_SIZE = 30;
     private static final ThreadLocal<int[]> LOOP_PERM_SCRATCH = ThreadLocal.withInitial(() -> new int[MAX_LOOP_STEPS * 2]);
+
+    @Nullable
+    private UUID ownerUuid = null;
+    private String ownerName = "";
+    private boolean locked = false;
+    private final List<String> allowedPlayers = new ArrayList<>();
 
     public record LocatedContainer(BlockPos minPos, BlockPos maxPos, int itemCount) {}
     public record LoopPlaybackState(int stepIndex, int animId, int stepColor, long elapsedMs, long stepDurationMs,
@@ -1297,6 +1308,97 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
     }
 
+    @Nullable
+    public UUID getOwnerUuid() {
+        return this.ownerUuid;
+    }
+
+    public String getOwnerName() {
+        return this.ownerName != null ? this.ownerName : "";
+    }
+
+    public void setOwner(@Nullable UUID uuid, @Nullable String name) {
+        this.ownerUuid = uuid;
+        this.ownerName = name != null ? name : "";
+    }
+
+    public boolean isLocked() {
+        return this.locked;
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+    }
+
+    public List<String> getAllowedPlayers() {
+        return new ArrayList<>(this.allowedPlayers);
+    }
+
+    public void setAllowedPlayers(@Nullable List<String> players) {
+        this.allowedPlayers.clear();
+        if (players == null) return;
+        for (String p : players) {
+            if (p == null) continue;
+            String trimmed = p.trim();
+            if (!trimmed.isEmpty() && trimmed.length() <= 36 && !containsAllowedPlayer(trimmed)) {
+                this.allowedPlayers.add(trimmed);
+                if (this.allowedPlayers.size() >= MAX_ALLOWED_PLAYERS) {
+                    break;
+                }
+            }
+        }
+    }
+
+    private boolean containsAllowedPlayer(String candidate) {
+        for (String existing : this.allowedPlayers) {
+            if (existing.equalsIgnoreCase(candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isAdmin(@Nullable Player player) {
+        return player != null && player.hasPermissions(SignBuilderConfig.getLcdAdminPermissionLevel());
+    }
+
+    public boolean isOwner(@Nullable Player player) {
+        return player != null && this.ownerUuid != null && this.ownerUuid.equals(player.getUUID());
+    }
+
+    public boolean canManageAccess(@Nullable Player player) {
+        if (player == null) return false;
+        return this.ownerUuid == null || isOwner(player) || isAdmin(player);
+    }
+
+    public boolean canInteract(@Nullable Player player) {
+        if (player == null) return false;
+        if (!this.locked) return true;
+        if (this.ownerUuid == null) return true;
+        if (isOwner(player) || isAdmin(player)) return true;
+        String name = player.getGameProfile() != null ? player.getGameProfile().getName() : "";
+        String uuidStr = player.getUUID().toString();
+        for (String allowed : this.allowedPlayers) {
+            if (allowed.equalsIgnoreCase(name) || allowed.equalsIgnoreCase(uuidStr)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean canBreak(@Nullable Player player) {
+        if (!SignBuilderConfig.isPreventBreakingLockedLcd()) return true;
+        return canInteract(player);
+    }
+
+    public Component getLockedDeniedMessage() {
+        String owner = getOwnerName();
+        if (owner.isEmpty()) {
+            return Component.translatable("message.signbuilder.lcd.locked");
+        }
+        return Component.translatable("message.signbuilder.lcd.locked_by", owner);
+    }
+
     public void copyFrom(LcdScreenBlockEntity other) {
         if (other == null) return;
         this.text = other.text;
@@ -1326,6 +1428,11 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.loopModes1 = other.loopModes1 != null ? other.loopModes1.clone() : new int[0];
         this.loopModes2 = other.loopModes2 != null ? other.loopModes2.clone() : new int[0];
         this.loopAligns = other.loopAligns != null ? other.loopAligns.clone() : new int[0];
+        this.ownerUuid = other.ownerUuid;
+        this.ownerName = other.ownerName != null ? other.ownerName : "";
+        this.locked = other.locked;
+        this.allowedPlayers.clear();
+        this.allowedPlayers.addAll(other.allowedPlayers);
         this.linkedStoragePositions.clear();
         this.linkedStoragePositions.addAll(other.linkedStoragePositions);
         this.watchlistItems.clear();
@@ -1435,6 +1542,24 @@ public class LcdScreenBlockEntity extends BlockEntity {
         tag.putBoolean("LcdShowPlayer", isShowPlayer());
         tag.putBoolean("LcdShowDay", isShowDay());
         tag.putInt("LcdVisualAnim", this.visualAnim);
+        if (this.ownerUuid != null) {
+            tag.putUUID("LcdOwnerUuid", this.ownerUuid);
+        }
+        if (this.ownerName != null && !this.ownerName.isEmpty()) {
+            tag.putString("LcdOwnerName", this.ownerName);
+        }
+        tag.putBoolean("LcdLocked", this.locked);
+        if (!this.allowedPlayers.isEmpty()) {
+            ListTag allowedList = new ListTag();
+            for (String entry : this.allowedPlayers) {
+                if (entry != null && !entry.isBlank()) {
+                    allowedList.add(StringTag.valueOf(entry));
+                }
+            }
+            if (!allowedList.isEmpty()) {
+                tag.put("LcdAllowedPlayers", allowedList);
+            }
+        }
         tag.putBoolean("LcdLoopEnabled", this.loopEnabled);
         tag.putBoolean("LcdLoopShuffle", this.loopShuffle);
         tag.putInt("LcdLoopTransition", this.loopTransition);
@@ -1557,6 +1682,20 @@ public class LcdScreenBlockEntity extends BlockEntity {
         else if (tag.contains("LcdShowDay") && tag.getBoolean("LcdShowDay")) this.widgetBR = 4;
         if (tag.contains("LcdFontStyle")) this.fontStyle = tag.getInt("LcdFontStyle");
         if (tag.contains("LcdVisualAnim")) this.visualAnim = tag.getInt("LcdVisualAnim");
+        this.ownerUuid = tag.hasUUID("LcdOwnerUuid") ? tag.getUUID("LcdOwnerUuid") : null;
+        this.ownerName = tag.contains("LcdOwnerName") ? tag.getString("LcdOwnerName") : "";
+        this.locked = tag.contains("LcdLocked") && tag.getBoolean("LcdLocked");
+        this.allowedPlayers.clear();
+        if (tag.contains("LcdAllowedPlayers", Tag.TAG_LIST)) {
+            ListTag allowedList = tag.getList("LcdAllowedPlayers", Tag.TAG_STRING);
+            int count = Math.min(MAX_ALLOWED_PLAYERS, allowedList.size());
+            for (int i = 0; i < count; i++) {
+                String entry = allowedList.getString(i).trim();
+                if (!entry.isEmpty() && !containsAllowedPlayer(entry)) {
+                    this.allowedPlayers.add(entry);
+                }
+            }
+        }
         this.loopEnabled = tag.contains("LcdLoopEnabled") && tag.getBoolean("LcdLoopEnabled");
         this.loopShuffle = tag.contains("LcdLoopShuffle") && tag.getBoolean("LcdLoopShuffle");
         this.loopTransition = tag.contains("LcdLoopTransition") ? Math.max(0, Math.min(9, tag.getInt("LcdLoopTransition"))) : 1;

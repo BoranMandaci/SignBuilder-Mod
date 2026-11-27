@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Auto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Usar alineación de la pantalla principal",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Clic izq.: Editar diapositiva de texto",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clic der.: Cambiar a animación"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clic der.: Cambiar a animación",
+  "gui.signbuilder.lcd.access.btn_public": "Acceso: Público",
+  "gui.signbuilder.lcd.access.btn_locked": "Acceso: Privado",
+  "gui.signbuilder.lcd.access.title": "Acceso y Permisos del LCD",
+  "gui.signbuilder.lcd.access.owner": "Dueño: %s",
+  "gui.signbuilder.lcd.access.mode_public": "Público",
+  "gui.signbuilder.lcd.access.mode_locked": "Bloqueado",
+  "gui.signbuilder.lcd.access.desc_public": "Cualquiera puede editar y vincular esta pantalla LCD.",
+  "gui.signbuilder.lcd.access.desc_locked": "Solo el dueño, jugadores permitidos y admins pueden interactuar.",
+  "gui.signbuilder.lcd.access.allowed_title": "Jugadores permitidos (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Nombre de jugador...",
+  "gui.signbuilder.lcd.access.add": "+ Añadir",
+  "gui.signbuilder.lcd.access.empty_hint": "Aún no hay jugadores añadidos.",
+  "gui.signbuilder.lcd.access.admin_note": "El dueño y los admins siempre tienen acceso.",
+  "gui.signbuilder.lcd.access.readonly_note": "Solo el dueño o un admin puede cambiar los permisos.",
+  "gui.signbuilder.lcd.access.apply": "Aplicar",
+  "message.signbuilder.lcd.locked": "¡Esta pantalla LCD está bloqueada!",
+  "message.signbuilder.lcd.locked_by": "¡Esta pantalla LCD está bloqueada por %s!"
 }
