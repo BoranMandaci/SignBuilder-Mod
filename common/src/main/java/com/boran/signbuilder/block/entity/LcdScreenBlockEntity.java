@@ -1,16 +1,19 @@
 package com.boran.signbuilder.block.entity;
 
 import com.boran.signbuilder.block.LcdScreenBlock;
+import com.boran.signbuilder.config.SignBuilderConfig;
+import com.boran.signbuilder.util.StorageAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
@@ -24,9 +27,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class LcdScreenBlockEntity extends BlockEntity {
 
@@ -71,12 +76,20 @@ public class LcdScreenBlockEntity extends BlockEntity {
     public record LoopPlaybackState(int stepIndex, int animId, int stepColor, long elapsedMs, long stepDurationMs,
                                     float transitionIntensity, boolean transitionOutgoing, int effectiveTransition) {}
 
+    public static final int MAX_ALLOWED_PLAYERS = 16;
+
     private final List<BlockPos> linkedStoragePositions = new ArrayList<>();
     private final List<ItemStack> watchlistItems = new ArrayList<>();
     private int storageMonitorMode = 0;
     private int storageStyle = 0;
     private int storageFilterMode = 0;
     private int storageFlowMode = 0;
+
+    @Nullable
+    private UUID ownerUuid = null;
+    private String ownerName = "";
+    private boolean locked = false;
+    private final List<String> allowedPlayers = new ArrayList<>();
 
     private int storagePercent = 0;
     private int storageTotalItems = 0;
@@ -917,23 +930,23 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
 
         double maxDistSq = MAX_LINK_DISTANCE * MAX_LINK_DISTANCE;
-        Set<BlockPos> visitedHalves = new HashSet<>();
+        Set<BlockPos> visitedPositions = new HashSet<>();
+        Set<Object> seenIdentities = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
         for (BlockPos sPos : this.linkedStoragePositions) {
             if (sPos == null) continue;
             if (this.worldPosition.distSqr(sPos) > maxDistSq) continue;
             if (!level.isLoaded(sPos)) continue;
-            if (!visitedHalves.add(sPos)) continue;
+            if (!visitedPositions.add(sPos)) continue;
 
             BlockState targetState = level.getBlockState(sPos);
-            Container container = null;
             BlockPos minPos = sPos.immutable();
             BlockPos maxPos = sPos.immutable();
 
-            if (targetState.getBlock() instanceof ChestBlock chestBlock) {
+            if (targetState.getBlock() instanceof ChestBlock) {
                 if (targetState.hasProperty(ChestBlock.TYPE) && targetState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
                     BlockPos otherHalf = sPos.relative(ChestBlock.getConnectedDirection(targetState));
-                    visitedHalves.add(otherHalf);
+                    visitedPositions.add(otherHalf);
                     minPos = new BlockPos(
                             Math.min(sPos.getX(), otherHalf.getX()),
                             Math.min(sPos.getY(), otherHalf.getY()),
@@ -945,23 +958,21 @@ public class LcdScreenBlockEntity extends BlockEntity {
                             Math.max(sPos.getZ(), otherHalf.getZ())
                     );
                 }
-                container = ChestBlock.getContainer(chestBlock, targetState, level, sPos, true);
-            } else {
-                BlockEntity targetBe = level.getBlockEntity(sPos);
-                if (targetBe instanceof Container c) {
-                    container = c;
-                }
             }
 
-            if (container != null) {
-                int matchedCount = 0;
-                int cSize = container.getContainerSize();
-                for (int i = 0; i < cSize; i++) {
-                    ItemStack slotStack = container.getItem(i);
-                    if (!slotStack.isEmpty() && matchesTargetItem(slotStack, target)) {
-                        matchedCount += slotStack.getCount();
-                    }
+            StorageAccess.StorageViewHandle handle = StorageAccess.openStorage(level, sPos, visitedPositions);
+            if (handle != null) {
+                Object idKey = handle.identityKey();
+                if (idKey != null && !seenIdentities.add(idKey)) {
+                    continue;
                 }
+                final long[] matchedLong = {0L};
+                handle.forEachSlot((slotStack, count, slotCap) -> {
+                    if (slotStack != null && !slotStack.isEmpty() && count > 0 && matchesTargetItem(slotStack, target)) {
+                        matchedLong[0] += count;
+                    }
+                });
+                int matchedCount = StorageAccess.clampLongToInt(matchedLong[0]);
                 if (matchedCount > 0) {
                     found.add(new LocatedContainer(minPos, maxPos, matchedCount));
                 }
@@ -993,47 +1004,38 @@ public class LcdScreenBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide() || this.linkedStoragePositions.isEmpty()) return;
 
         double maxDistSq = MAX_LINK_DISTANCE * MAX_LINK_DISTANCE;
-        List<Container> containers = new ArrayList<>(this.linkedStoragePositions.size());
-        Set<BlockPos> visitedHalves = new HashSet<>();
+        List<StorageAccess.StorageViewHandle> handles = new ArrayList<>(this.linkedStoragePositions.size());
+        Set<BlockPos> visitedPositions = new HashSet<>();
+        Set<Object> seenIdentities = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
         for (BlockPos sPos : this.linkedStoragePositions) {
             if (sPos == null) continue;
             if (this.worldPosition.distSqr(sPos) > maxDistSq) continue;
             if (!level.isLoaded(sPos)) continue;
-            if (!visitedHalves.add(sPos)) continue;
+            if (!visitedPositions.add(sPos)) continue;
 
-            BlockState targetState = level.getBlockState(sPos);
-            Container container = null;
-            if (targetState.getBlock() instanceof ChestBlock chestBlock) {
-                if (targetState.hasProperty(ChestBlock.TYPE) && targetState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-                    BlockPos otherHalf = sPos.relative(ChestBlock.getConnectedDirection(targetState));
-                    visitedHalves.add(otherHalf);
+            StorageAccess.StorageViewHandle handle = StorageAccess.openStorage(level, sPos, visitedPositions);
+            if (handle != null) {
+                Object idKey = handle.identityKey();
+                if (idKey == null || seenIdentities.add(idKey)) {
+                    handles.add(handle);
                 }
-                container = ChestBlock.getContainer(chestBlock, targetState, level, sPos, true);
-            } else {
-                BlockEntity targetBe = level.getBlockEntity(sPos);
-                if (targetBe instanceof Container c) {
-                    container = c;
-                }
-            }
-
-            if (container != null) {
-                containers.add(container);
             }
         }
 
-        if (containers.isEmpty()) return;
+        if (handles.isEmpty()) return;
 
-        int totalSlots = 0;
-        for (Container c : containers) {
-            totalSlots += c.getContainerSize();
+        long totalSlotsLong = 0L;
+        for (StorageAccess.StorageViewHandle h : handles) {
+            totalSlotsLong += Math.max(0, h.slotCount());
         }
+        int totalSlots = StorageAccess.clampLongToInt(totalSlotsLong);
 
-        int totalItems = 0;
-        int maxCap = 0;
-        int filledSlots = 0;
-        double slotRatioSum = 0.0;
-        boolean allFilledMaxed = true;
+        final long[] totalItemsLong = {0L};
+        final long[] maxCapLong = {0L};
+        final int[] filledSlotsRef = {0};
+        final double[] slotRatioSumRef = {0.0};
+        final boolean[] allFilledMaxedRef = {true};
         int slotArrayLen = Math.min(totalSlots, MAX_SYNCED_SLOTS);
         byte[] slotFills = new byte[slotArrayLen];
         int[] rawSlotAggIdx = new int[slotArrayLen];
@@ -1041,24 +1043,21 @@ public class LcdScreenBlockEntity extends BlockEntity {
         int[] slotCounts = new int[slotArrayLen];
 
         List<AggregatedItem> rawAggList = new ArrayList<>();
-        int globalSlotIdx = 0;
+        final int[] globalSlotIdxRef = {0};
 
-        for (Container container : containers) {
-            int cSize = container.getContainerSize();
-            int containerLimit = Math.max(1, container.getMaxStackSize());
-            for (int i = 0; i < cSize; i++) {
-                ItemStack stack = container.getItem(i);
-                if (!stack.isEmpty()) {
-                    int count = stack.getCount();
-                    int maxStack = Math.max(1, Math.min(containerLimit, stack.getMaxStackSize()));
-                    totalItems += count;
-                    filledSlots++;
-                    maxCap += maxStack;
+        for (StorageAccess.StorageViewHandle handle : handles) {
+            handle.forEachSlot((stack, count, effectiveCap) -> {
+                int slotIdx = globalSlotIdxRef[0]++;
+                int safeCap = Math.max(1, effectiveCap);
+                if (stack != null && !stack.isEmpty() && count > 0) {
+                    totalItemsLong[0] += count;
+                    filledSlotsRef[0]++;
+                    maxCapLong[0] += Math.max(count, safeCap);
 
-                    double ratio = Math.min(1.0, (double) count / (double) maxStack);
-                    slotRatioSum += ratio;
-                    if (count < maxStack) {
-                        allFilledMaxed = false;
+                    double ratio = Math.min(1.0, (double) count / (double) safeCap);
+                    slotRatioSumRef[0] += ratio;
+                    if (count < safeCap) {
+                        allFilledMaxedRef[0] = false;
                     }
 
                     int foundIdx = -1;
@@ -1085,21 +1084,26 @@ public class LcdScreenBlockEntity extends BlockEntity {
                         foundIdx = rawAggList.size();
                         rawAggList.add(agg);
                     }
-                    agg.totalCount += count;
+                    agg.totalCount = StorageAccess.clampLongToInt((long) agg.totalCount + (long) count);
                     agg.slotUnits += ratio;
 
-                    if (globalSlotIdx < slotArrayLen) {
-                        int cellPct = (count >= maxStack) ? 100 : Math.max(1, Math.min(99, (int) Math.round(ratio * 100.0)));
-                        slotFills[globalSlotIdx] = (byte) cellPct;
-                        slotCounts[globalSlotIdx] = count;
-                        rawSlotAggIdx[globalSlotIdx] = foundIdx;
+                    if (slotIdx < slotArrayLen) {
+                        int cellPct = (count >= safeCap) ? 100 : Math.max(1, Math.min(99, (int) Math.round(ratio * 100.0)));
+                        slotFills[slotIdx] = (byte) cellPct;
+                        slotCounts[slotIdx] = count;
+                        rawSlotAggIdx[slotIdx] = foundIdx;
                     }
                 } else {
-                    maxCap += containerLimit;
+                    maxCapLong[0] += safeCap;
                 }
-                globalSlotIdx++;
-            }
+            });
         }
+
+        int totalItems = StorageAccess.clampLongToInt(totalItemsLong[0]);
+        int maxCap = StorageAccess.clampLongToInt(maxCapLong[0]);
+        int filledSlots = filledSlotsRef[0];
+        double slotRatioSum = slotRatioSumRef[0];
+        boolean allFilledMaxed = allFilledMaxedRef[0];
 
         int computedPercent;
         if (totalSlots <= 0 || totalItems <= 0) {
@@ -1368,8 +1372,126 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.storageItemRatesPerHour[i] = other.getStorageTopRatePerHour(i);
             this.storageItemPinned[i] = (byte) (other.isStorageTopPinned(i) ? 1 : 0);
         }
+        this.ownerUuid = other.ownerUuid;
+        this.ownerName = other.ownerName != null ? other.ownerName : "";
+        this.locked = other.locked;
+        this.allowedPlayers.clear();
+        this.allowedPlayers.addAll(other.allowedPlayers);
         this.lastResolvedRawText = null;
         this.lastWidgetTick = -100L;
+    }
+
+    @Nullable
+    public UUID getOwnerUuid() {
+        return ownerUuid;
+    }
+
+    public String getOwnerName() {
+        return ownerName != null ? ownerName : "";
+    }
+
+    public void setOwner(@Nullable UUID uuid, @Nullable String name) {
+        this.ownerUuid = uuid;
+        this.ownerName = name != null ? name : "";
+        setChanged();
+    }
+
+    public boolean isLocked() {
+        return locked;
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+        setChanged();
+    }
+
+    public List<String> getAllowedPlayers() {
+        return new ArrayList<>(allowedPlayers);
+    }
+
+    public void setAllowedPlayers(List<String> players) {
+        this.allowedPlayers.clear();
+        if (players != null) {
+            for (String p : players) {
+                if (p == null) continue;
+                String trimmed = p.trim();
+                if (trimmed.isEmpty() || trimmed.length() > 32) continue;
+                boolean exists = false;
+                for (String cur : this.allowedPlayers) {
+                    if (cur.equalsIgnoreCase(trimmed)) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) {
+                    this.allowedPlayers.add(trimmed);
+                    if (this.allowedPlayers.size() >= MAX_ALLOWED_PLAYERS) {
+                        break;
+                    }
+                }
+            }
+        }
+        setChanged();
+    }
+
+    public boolean isAdmin(@Nullable Player player) {
+        if (player == null) return false;
+        int adminLevel = SignBuilderConfig.get().lcdAdminPermissionLevel;
+        return player.hasPermissions(adminLevel);
+    }
+
+    public boolean isOwner(@Nullable Player player) {
+        if (player == null || this.ownerUuid == null) return false;
+        return this.ownerUuid.equals(player.getUUID());
+    }
+
+    public boolean isAllowedPlayer(@Nullable Player player) {
+        if (player == null) return false;
+        String gameProfileName = player.getGameProfile() != null ? player.getGameProfile().getName() : "";
+        String uuidStr = player.getUUID().toString();
+        for (String entry : this.allowedPlayers) {
+            if (entry.equalsIgnoreCase(gameProfileName) || entry.equalsIgnoreCase(uuidStr)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean canInteract(@Nullable Player player) {
+        if (!this.locked) return true;
+        if (player == null) return false;
+        if (isOwner(player)) return true;
+        if (isAdmin(player)) return true;
+        return isAllowedPlayer(player);
+    }
+
+    public boolean canBreak(@Nullable Player player) {
+        if (!this.locked) return true;
+        if (!SignBuilderConfig.get().preventBreakingLockedLcd) return true;
+        return canInteract(player);
+    }
+
+    public boolean canManageAccess(@Nullable Player player) {
+        if (player == null) return false;
+        if (this.ownerUuid == null) return true;
+        if (isOwner(player)) return true;
+        return isAdmin(player);
+    }
+
+    public Component getLockedDeniedMessage() {
+        String name = getOwnerName();
+        if (!name.isEmpty()) {
+            return Component.translatable("message.signbuilder.lcd.locked_owner", name);
+        }
+        return Component.translatable("message.signbuilder.lcd.locked");
+    }
+
+    public Component getBreakDeniedMessage() {
+        String name = getOwnerName();
+        if (!name.isEmpty()) {
+            return Component.translatable("message.signbuilder.lcd.break_denied_owner", name);
+        }
+        return Component.translatable("message.signbuilder.lcd.break_denied");
     }
 
     public String getResolvedLine(int line, @Nullable Level level) {
@@ -1533,6 +1655,20 @@ public class LcdScreenBlockEntity extends BlockEntity {
             }
         }
         tag.put("StorageTopList", topList);
+        if (this.ownerUuid != null) {
+            tag.putUUID("LcdOwner", this.ownerUuid);
+        }
+        if (this.ownerName != null && !this.ownerName.isEmpty()) {
+            tag.putString("LcdOwnerName", this.ownerName);
+        }
+        tag.putBoolean("LcdLocked", this.locked);
+        ListTag allowedList = new ListTag();
+        for (String name : this.allowedPlayers) {
+            if (name != null && !name.isEmpty()) {
+                allowedList.add(StringTag.valueOf(name));
+            }
+        }
+        tag.put("LcdAllowedPlayers", allowedList);
     }
 
     @Override
@@ -1701,6 +1837,23 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.storageItemShares = new int[0];
             this.storageItemRatesPerHour = new int[0];
             this.storageItemPinned = new byte[0];
+        }
+        if (tag.hasUUID("LcdOwner")) {
+            this.ownerUuid = tag.getUUID("LcdOwner");
+        } else {
+            this.ownerUuid = null;
+        }
+        this.ownerName = tag.contains("LcdOwnerName") ? tag.getString("LcdOwnerName") : "";
+        this.locked = tag.contains("LcdLocked") && tag.getBoolean("LcdLocked");
+        this.allowedPlayers.clear();
+        if (tag.contains("LcdAllowedPlayers", Tag.TAG_LIST)) {
+            ListTag allowedList = tag.getList("LcdAllowedPlayers", Tag.TAG_STRING);
+            for (int i = 0; i < allowedList.size() && i < MAX_ALLOWED_PLAYERS; i++) {
+                String entry = allowedList.getString(i).trim();
+                if (!entry.isEmpty()) {
+                    this.allowedPlayers.add(entry);
+                }
+            }
         }
     }
 

@@ -39,12 +39,29 @@ public class ClientHooks {
                                      int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
                                      boolean loopEnabled, boolean loopShuffle, int loopTransition,
                                      int[] loopAnims, int[] loopDurations, int[] loopColors,
-                                     String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns) {
+                                     String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns,
+                                     boolean canManageAccess, boolean locked, String ownerName, List<String> allowedPlayers) {
         Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.LcdScreenScreen(
                 masterPos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR, fontStyle, visualAnim,
                 widthBlocks, heightBlocks, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
                 loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
-                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns));
+                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns,
+                canManageAccess, locked, ownerName, allowedPlayers));
+    }
+
+    public static void openLcdScreen(BlockPos masterPos, String text, int mode, int mode2, int align, int speed, int fontSize,
+                                     int color, boolean rainbow, boolean glow,
+                                     int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR,
+                                     int fontStyle, int visualAnim,
+                                     int widthBlocks, int heightBlocks, int storageMonitorMode, int storageStyle,
+                                     int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
+                                     boolean loopEnabled, boolean loopShuffle, int loopTransition,
+                                     int[] loopAnims, int[] loopDurations, int[] loopColors,
+                                     String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns) {
+        openLcdScreen(masterPos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR, fontStyle, visualAnim,
+                widthBlocks, heightBlocks, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
+                loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
+                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns, false, false, "", List.of());
     }
 
     public static void openLcdScreen(BlockPos masterPos, String text, int mode, int mode2, int align, int speed, int fontSize,

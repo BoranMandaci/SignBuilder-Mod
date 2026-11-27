@@ -3,9 +3,12 @@ package com.boran.signbuilder.network;
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
 import dev.architectury.networking.NetworkManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,6 +50,9 @@ public class UpdateLcdScreenC2SPacket {
     private final int[] loopModes1;
     private final int[] loopModes2;
     private final int[] loopAligns;
+    private final boolean updateAccess;
+    private final boolean locked;
+    private final List<String> allowedPlayers;
 
     public UpdateLcdScreenC2SPacket(BlockPos pos, String text, int mode, int mode2, int align, int speed, int fontSize,
                                     int color, boolean rainbow, boolean glow,
@@ -56,6 +62,21 @@ public class UpdateLcdScreenC2SPacket {
                                     boolean loopEnabled, boolean loopShuffle, int loopTransition,
                                     int[] loopAnims, int[] loopDurations, int[] loopColors,
                                     String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns) {
+        this(pos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR,
+                fontStyle, visualAnim, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
+                loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
+                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns, false, false, List.of());
+    }
+
+    public UpdateLcdScreenC2SPacket(BlockPos pos, String text, int mode, int mode2, int align, int speed, int fontSize,
+                                    int color, boolean rainbow, boolean glow,
+                                    int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR,
+                                    int fontStyle, int visualAnim, int storageMonitorMode, int storageStyle,
+                                    int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
+                                    boolean loopEnabled, boolean loopShuffle, int loopTransition,
+                                    int[] loopAnims, int[] loopDurations, int[] loopColors,
+                                    String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns,
+                                    boolean updateAccess, boolean locked, List<String> allowedPlayers) {
         this.pos = pos;
         this.text = text != null ? text : "";
         this.mode = mode;
@@ -109,6 +130,18 @@ public class UpdateLcdScreenC2SPacket {
             this.loopModes1[i] = (loopModes1 != null && i < loopModes1.length) ? loopModes1[i] : -1;
             this.loopModes2[i] = (loopModes2 != null && i < loopModes2.length) ? loopModes2[i] : -1;
             this.loopAligns[i] = (loopAligns != null && i < loopAligns.length) ? loopAligns[i] : -1;
+        }
+        this.updateAccess = updateAccess;
+        this.locked = locked;
+        this.allowedPlayers = new ArrayList<>();
+        if (allowedPlayers != null) {
+            for (String p : allowedPlayers) {
+                if (p == null) continue;
+                String trimmed = p.trim();
+                if (!trimmed.isEmpty() && trimmed.length() <= 32 && this.allowedPlayers.size() < LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS) {
+                    this.allowedPlayers.add(trimmed);
+                }
+            }
         }
     }
 
@@ -172,6 +205,16 @@ public class UpdateLcdScreenC2SPacket {
                 this.loopAligns[i] = -1;
             }
         }
+        this.updateAccess = buf.readBoolean();
+        this.locked = buf.readBoolean();
+        int allowedCount = Math.max(0, Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, buf.readVarInt()));
+        this.allowedPlayers = new ArrayList<>(allowedCount);
+        for (int i = 0; i < allowedCount; i++) {
+            String entry = buf.readUtf(32).trim();
+            if (!entry.isEmpty()) {
+                this.allowedPlayers.add(entry);
+            }
+        }
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -218,6 +261,13 @@ public class UpdateLcdScreenC2SPacket {
                 buf.writeByte((this.loopAligns != null && i < this.loopAligns.length) ? this.loopAligns[i] : -1);
             }
         }
+        buf.writeBoolean(this.updateAccess);
+        buf.writeBoolean(this.locked);
+        int allowedCount = this.allowedPlayers != null ? Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, this.allowedPlayers.size()) : 0;
+        buf.writeVarInt(allowedCount);
+        for (int i = 0; i < allowedCount; i++) {
+            buf.writeUtf(this.allowedPlayers.get(i), 32);
+        }
     }
 
     public void handle(NetworkManager.PacketContext context) {
@@ -241,12 +291,33 @@ public class UpdateLcdScreenC2SPacket {
         java.util.Set<BlockPos> visited = new java.util.HashSet<>();
         java.util.Queue<BlockPos> queue = new java.util.ArrayDeque<>();
         BlockPos trueMaster = LcdScreenBlock.getMasterPos(level, this.pos, masterState);
+        if (level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity checkMaster) {
+            if (!checkMaster.canInteract(player)) {
+                player.displayClientMessage(checkMaster.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                level.playSound(null, this.pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                return;
+            }
+        }
+
+        boolean applyAccess = false;
+        if (this.updateAccess && level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity checkMaster) {
+            applyAccess = checkMaster.canManageAccess(player);
+        }
+
         queue.add(trueMaster);
         visited.add(trueMaster);
 
         while (!queue.isEmpty() && visited.size() <= 128) {
             BlockPos cur = queue.poll();
             if (level.getBlockEntity(cur) instanceof LcdScreenBlockEntity lcdBe) {
+                if (applyAccess) {
+                    if (lcdBe.getOwnerUuid() == null) {
+                        String playerName = player.getGameProfile() != null ? player.getGameProfile().getName() : player.getName().getString();
+                        lcdBe.setOwner(player.getUUID(), playerName);
+                    }
+                    lcdBe.setLocked(this.locked);
+                    lcdBe.setAllowedPlayers(this.allowedPlayers);
+                }
                 lcdBe.setText(this.text);
                 lcdBe.setMode(this.mode);
                 lcdBe.setMode2(this.mode2);

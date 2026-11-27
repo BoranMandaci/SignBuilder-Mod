@@ -1,9 +1,12 @@
 package com.boran.signbuilder;
 
 import com.boran.signbuilder.block.GridSignBlock;
+import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.LetterBlock;
 import com.boran.signbuilder.block.ModBlocks;
+import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
 import com.boran.signbuilder.block.entity.ModBlockEntities;
+import com.boran.signbuilder.config.SignBuilderConfig;
 import com.boran.signbuilder.item.ModCreativeModeTabs;
 import com.boran.signbuilder.item.ModItems;
 import com.boran.signbuilder.item.PaintBrushItem;
@@ -13,9 +16,13 @@ import com.boran.signbuilder.menu.ModMenuTypes;
 import com.boran.signbuilder.network.ModMessages;
 import com.mojang.logging.LogUtils;
 import dev.architectury.event.EventResult;
+import dev.architectury.event.events.common.BlockEvent;
 import dev.architectury.event.events.common.InteractionEvent;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
+import net.minecraft.ChatFormatting;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +36,8 @@ public class SignBuilder {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public static void init() {
+        SignBuilderConfig.load();
+
         ModBlocks.register();
         ModItems.register();
 
@@ -71,6 +80,22 @@ public class SignBuilder {
                 if (hand == InteractionHand.MAIN_HAND && !holdingInk && state.getBlock() instanceof LetterBlock) {
                     if (LetterBlock.tryDetachBackplate(level, pos, player)) {
                         return EventResult.interruptTrue();
+                    }
+                }
+            }
+            return EventResult.pass();
+        });
+
+        BlockEvent.BREAK.register((level, pos, state, player, xp) -> {
+            if (!level.isClientSide() && state.getBlock() instanceof LcdScreenBlock) {
+                net.minecraft.core.BlockPos masterPos = LcdScreenBlock.getMasterPos(level, pos, state);
+                if (level.getBlockEntity(masterPos) instanceof LcdScreenBlockEntity masterBe) {
+                    if (!masterBe.canBreak(player)) {
+                        if (player != null) {
+                            player.displayClientMessage(masterBe.getBreakDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                            level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                        }
+                        return EventResult.interruptFalse();
                     }
                 }
             }

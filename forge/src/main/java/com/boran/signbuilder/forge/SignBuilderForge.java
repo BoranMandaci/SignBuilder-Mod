@@ -53,6 +53,8 @@ public class SignBuilderForge {
 
         EventBuses.registerModEventBus("signbuilder", modEventBus);
 
+        ForgeStorageProvider.register();
+
         SignBuilder.init();
 
 

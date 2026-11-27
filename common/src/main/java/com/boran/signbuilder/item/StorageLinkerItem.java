@@ -2,24 +2,29 @@ package com.boran.signbuilder.item;
 
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
+import com.boran.signbuilder.util.StorageAccess;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.Nameable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -79,12 +84,25 @@ public class StorageLinkerItem extends Item {
         return "";
     }
 
+    public static String getLinkedBlockId(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains("StorageBlockId")) {
+            return tag.getString("StorageBlockId");
+        }
+        return "";
+    }
+
     public static void saveLinkedPositions(ItemStack stack, List<BlockPos> positions, String type) {
+        saveLinkedPositions(stack, positions, type, null);
+    }
+
+    public static void saveLinkedPositions(ItemStack stack, List<BlockPos> positions, String type, String blockId) {
         CompoundTag tag = stack.getOrCreateTag();
         if (positions == null || positions.isEmpty()) {
             tag.remove("StoragePositions");
             tag.remove("StoragePos");
             tag.remove("StorageType");
+            tag.remove("StorageBlockId");
             return;
         }
         long[] arr = new long[positions.size()];
@@ -95,7 +113,39 @@ public class StorageLinkerItem extends Item {
         tag.putLong("StoragePos", arr[0]);
         if (type != null && !type.isEmpty()) {
             tag.putString("StorageType", type);
+        } else {
+            tag.remove("StorageType");
         }
+        if (blockId != null && !blockId.isEmpty()) {
+            tag.putString("StorageBlockId", blockId);
+        } else {
+            tag.remove("StorageBlockId");
+        }
+    }
+
+    private static Component resolveStorageDisplayName(Level level, BlockPos pos, BlockState state) {
+        if (level != null && pos != null) {
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof Nameable nameable && nameable.hasCustomName()) {
+                Component customName = nameable.getCustomName();
+                if (customName != null) {
+                    return customName;
+                }
+            }
+        }
+        return resolveBlockDisplayName(state.getBlock());
+    }
+
+    private static Component resolveBlockDisplayName(Block block) {
+        if (block == null) return Component.literal("Storage");
+        Item blockItem = block.asItem();
+        if (blockItem != null && blockItem != Items.AIR) {
+            Component itemName = blockItem.getName(new ItemStack(blockItem));
+            if (itemName != null) {
+                return itemName;
+            }
+        }
+        return block.getName();
     }
 
     @Override
@@ -146,6 +196,13 @@ public class StorageLinkerItem extends Item {
 
             BlockEntity be = level.getBlockEntity(masterPos);
             if (be instanceof LcdScreenBlockEntity lcdBe) {
+                if (!lcdBe.canInteract(player)) {
+                    if (player != null) {
+                        player.displayClientMessage(lcdBe.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+                        level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+                    }
+                    return InteractionResult.FAIL;
+                }
                 lcdBe.setLinkedStoragePositions(inRange);
                 lcdBe.setVisualAnim(0);
                 lcdBe.setStorageMonitorMode(1);
@@ -205,7 +262,6 @@ public class StorageLinkerItem extends Item {
         }
 
         boolean isContainer = false;
-        String containerName = state.getBlock().getName().getString();
         BlockPos partnerPos = null;
         if (state.getBlock() instanceof ChestBlock) {
             isContainer = true;
@@ -213,27 +269,53 @@ public class StorageLinkerItem extends Item {
                 partnerPos = pos.relative(ChestBlock.getConnectedDirection(state));
             }
         } else {
-            BlockEntity targetBe = level.getBlockEntity(pos);
-            if (targetBe instanceof Container) {
-                isContainer = true;
-            }
+            isContainer = StorageAccess.isStorageBlock(level, pos, state, context.getClickedFace());
         }
 
         if (isContainer) {
             if (level.isClientSide()) {
                 return InteractionResult.SUCCESS;
             }
+            Component containerNameComp = resolveStorageDisplayName(level, pos, state);
+            ResourceLocation blockKey = Registry.BLOCK.getKey(state.getBlock());
+            String blockIdStr = blockKey != null ? blockKey.toString() : "";
+            String customTypeStr = "";
+            BlockEntity targetBe = level.getBlockEntity(pos);
+            if (targetBe instanceof Nameable nameable && nameable.hasCustomName() && nameable.getCustomName() != null) {
+                customTypeStr = nameable.getCustomName().getString();
+            }
+
             List<BlockPos> current = new ArrayList<>(getLinkedPositions(stack));
             boolean removing = current.contains(pos) || (partnerPos != null && current.contains(partnerPos));
+            if (!removing) {
+                BlockPos clickedController = StorageAccess.getMultiblockControllerPos(level, pos);
+                if (clickedController != null) {
+                    for (BlockPos existingPos : current) {
+                        if (existingPos.equals(clickedController)) {
+                            removing = true;
+                            current.remove(existingPos);
+                            break;
+                        }
+                        if (level.isLoaded(existingPos)) {
+                            BlockPos existingController = StorageAccess.getMultiblockControllerPos(level, existingPos);
+                            if (clickedController.equals(existingController)) {
+                                removing = true;
+                                current.remove(existingPos);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
 
             if (removing) {
                 current.remove(pos);
                 if (partnerPos != null) current.remove(partnerPos);
-                saveLinkedPositions(stack, current, containerName);
+                saveLinkedPositions(stack, current, customTypeStr, blockIdStr);
                 if (player != null) {
                     player.displayClientMessage(
-                            Component.translatable("message.signbuilder.storage_linker.removed",
-                                    pos.getX(), pos.getY(), pos.getZ())
+                            Component.translatable("message.signbuilder.storage_linker.removed_storage",
+                                    current.size(), MAX_TARGETS, containerNameComp, pos.getX(), pos.getY(), pos.getZ())
                                     .withStyle(ChatFormatting.YELLOW),
                             true
                     );
@@ -246,7 +328,7 @@ public class StorageLinkerItem extends Item {
             if (current.size() + toAdd > MAX_TARGETS) {
                 if (player != null) {
                     player.displayClientMessage(
-                            Component.translatable("message.signbuilder.storage_linker.max_limit", MAX_TARGETS)
+                            Component.translatable("message.signbuilder.storage_linker.max_reached", MAX_TARGETS)
                                     .withStyle(ChatFormatting.RED),
                             true
                     );
@@ -257,20 +339,20 @@ public class StorageLinkerItem extends Item {
 
             if (!current.contains(pos)) current.add(pos);
             if (partnerPos != null && !current.contains(partnerPos)) current.add(partnerPos);
-            saveLinkedPositions(stack, current, containerName);
+            saveLinkedPositions(stack, current, customTypeStr, blockIdStr);
 
             if (player != null) {
                 if (current.size() == 1) {
                     player.displayClientMessage(
-                            Component.translatable("message.signbuilder.storage_linker.saved",
-                                    containerName, pos.getX(), pos.getY(), pos.getZ())
+                            Component.translatable("message.signbuilder.storage_linker.linked_storage",
+                                    containerNameComp, pos.getX(), pos.getY(), pos.getZ())
                                     .withStyle(ChatFormatting.AQUA),
                             true
                     );
                 } else {
                     player.displayClientMessage(
-                            Component.translatable("message.signbuilder.storage_linker.saved_multi",
-                                    containerName, current.size(), MAX_TARGETS)
+                            Component.translatable("message.signbuilder.storage_linker.added_storage",
+                                    current.size(), MAX_TARGETS, containerNameComp, pos.getX(), pos.getY(), pos.getZ())
                                     .withStyle(ChatFormatting.AQUA),
                             true
                     );
@@ -310,20 +392,31 @@ public class StorageLinkerItem extends Item {
             if (positions.size() == 1) {
                 BlockPos pos = positions.get(0);
                 String type = getLinkedType(stack);
+                Component displayType;
+                if (!type.isEmpty()) {
+                    displayType = Component.literal(type);
+                } else {
+                    String blockId = getLinkedBlockId(stack);
+                    ResourceLocation rl = blockId.isEmpty() ? null : ResourceLocation.tryParse(blockId);
+                    Block block = (rl != null && Registry.BLOCK.containsKey(rl)) ? Registry.BLOCK.get(rl) : null;
+                    displayType = block != null ? resolveBlockDisplayName(block) : Component.literal("Storage");
+                }
                 tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.target",
-                                type.isEmpty() ? "Storage" : type, pos.getX(), pos.getY(), pos.getZ())
+                                displayType, pos.getX(), pos.getY(), pos.getZ())
                         .withStyle(ChatFormatting.AQUA));
             } else {
-                tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.target_multi",
+                tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.multi_count",
                                 positions.size(), MAX_TARGETS)
                         .withStyle(ChatFormatting.AQUA));
             }
-            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.hint_attach")
+            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.instruction_link_lcd")
                     .withStyle(ChatFormatting.GREEN));
-            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.hint_reset")
+            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.instruction_reset")
                     .withStyle(ChatFormatting.GRAY));
         } else {
-            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.hint_select")
+            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.empty")
+                    .withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.instruction_select")
                     .withStyle(ChatFormatting.GRAY));
         }
         super.appendHoverText(stack, level, tooltip, flag);
