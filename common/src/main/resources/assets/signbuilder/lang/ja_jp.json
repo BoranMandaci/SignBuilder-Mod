@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "自動",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "メイン画面の配置を使用",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "左クリック: テキストスライドを編集",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "右クリック: アニメーションに変更"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "右クリック: アニメーションに変更",
+  "gui.signbuilder.lcd.access.btn_public": "権限: 公開",
+  "gui.signbuilder.lcd.access.btn_locked": "権限: ロック",
+  "gui.signbuilder.lcd.access.title": "LCD アクセス権限",
+  "gui.signbuilder.lcd.access.owner": "所有者: %s",
+  "gui.signbuilder.lcd.access.mode_public": "公開",
+  "gui.signbuilder.lcd.access.mode_locked": "ロック",
+  "gui.signbuilder.lcd.access.desc_public": "誰でもこのLCD画面を編集・連携できます。",
+  "gui.signbuilder.lcd.access.desc_locked": "所有者・許可プレイヤー・管理者のみ操作できます。",
+  "gui.signbuilder.lcd.access.allowed_title": "許可プレイヤー (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "プレイヤー名...",
+  "gui.signbuilder.lcd.access.add": "+ 追加",
+  "gui.signbuilder.lcd.access.empty_hint": "許可プレイヤーはまだいません。",
+  "gui.signbuilder.lcd.access.admin_note": "所有者とサーバー管理者は常にアクセスできます。",
+  "gui.signbuilder.lcd.access.readonly_note": "権限の変更は所有者または管理者のみ可能です。",
+  "gui.signbuilder.lcd.access.apply": "適用",
+  "message.signbuilder.lcd.locked": "このLCD画面はロックされています！",
+  "message.signbuilder.lcd.locked_by": "このLCD画面は %s によってロックされています！"
 }

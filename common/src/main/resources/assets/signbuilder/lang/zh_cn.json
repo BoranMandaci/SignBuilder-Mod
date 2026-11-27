@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "自动",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "使用主屏幕对齐方式",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "左键: 编辑文本幻灯片",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "右键: 更改为动画"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "右键: 更改为动画",
+  "gui.signbuilder.lcd.access.btn_public": "权限: 公开",
+  "gui.signbuilder.lcd.access.btn_locked": "权限: 锁定",
+  "gui.signbuilder.lcd.access.title": "LCD 访问与权限",
+  "gui.signbuilder.lcd.access.owner": "所有者: %s",
+  "gui.signbuilder.lcd.access.mode_public": "公开",
+  "gui.signbuilder.lcd.access.mode_locked": "锁定",
+  "gui.signbuilder.lcd.access.desc_public": "任何玩家都可以编辑和绑定此 LCD 屏幕。",
+  "gui.signbuilder.lcd.access.desc_locked": "仅所有者、授权玩家和管理员可以交互。",
+  "gui.signbuilder.lcd.access.allowed_title": "授权玩家 (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "玩家用户名...",
+  "gui.signbuilder.lcd.access.add": "+ 添加",
+  "gui.signbuilder.lcd.access.empty_hint": "尚未添加其他玩家。",
+  "gui.signbuilder.lcd.access.admin_note": "所有者和服务器管理员始终拥有权限。",
+  "gui.signbuilder.lcd.access.readonly_note": "仅所有者或管理员可更改访问设置。",
+  "gui.signbuilder.lcd.access.apply": "应用",
+  "message.signbuilder.lcd.locked": "此 LCD 屏幕已锁定！",
+  "message.signbuilder.lcd.locked_by": "此 LCD 屏幕已被 %s 锁定！"
 }

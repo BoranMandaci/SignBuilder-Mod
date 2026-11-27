@@ -18,6 +18,7 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod("signbuilder")
 public class SignBuilderNeoForge {
     public SignBuilderNeoForge(IEventBus modEventBus) {
+        com.boran.signbuilder.util.StorageAccess.setPlatformProvider(new NeoForgeStorageProvider());
         SignBuilder.init();
 
         if (FMLEnvironment.dist == Dist.CLIENT) {

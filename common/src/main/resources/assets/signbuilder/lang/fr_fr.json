@@ -866,5 +866,22 @@
   "gui.signbuilder.lcd.loop.text_studio.align_inherit": "Auto",
   "gui.signbuilder.lcd.loop.text_studio.align_auto.tooltip": "Utiliser l'alignement de l'écran principal",
   "gui.signbuilder.lcd.loop.tip.text_left_edit": "Clic gauche : Modifier la diapositive de texte",
-  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clic droit : Changer pour une animation"
+  "gui.signbuilder.lcd.loop.tip.text_right_change": "Clic droit : Changer pour une animation",
+  "gui.signbuilder.lcd.access.btn_public": "Accès : Public",
+  "gui.signbuilder.lcd.access.btn_locked": "Accès : Verrouillé",
+  "gui.signbuilder.lcd.access.title": "Accès et permissions LCD",
+  "gui.signbuilder.lcd.access.owner": "Propriétaire : %s",
+  "gui.signbuilder.lcd.access.mode_public": "Public",
+  "gui.signbuilder.lcd.access.mode_locked": "Verrouillé",
+  "gui.signbuilder.lcd.access.desc_public": "Tout le monde peut modifier et lier cet écran LCD.",
+  "gui.signbuilder.lcd.access.desc_locked": "Seuls le propriétaire, les joueurs autorisés et les admins ont accès.",
+  "gui.signbuilder.lcd.access.allowed_title": "Joueurs autorisés (%s/%s)",
+  "gui.signbuilder.lcd.access.input_hint": "Pseudo du joueur...",
+  "gui.signbuilder.lcd.access.add": "+ Ajouter",
+  "gui.signbuilder.lcd.access.empty_hint": "Aucun joueur ajouté pour le moment.",
+  "gui.signbuilder.lcd.access.admin_note": "Le propriétaire et les admins ont toujours accès.",
+  "gui.signbuilder.lcd.access.readonly_note": "Seul le propriétaire ou un admin peut modifier l'accès.",
+  "gui.signbuilder.lcd.access.apply": "Appliquer",
+  "message.signbuilder.lcd.locked": "Cet écran LCD est verrouillé !",
+  "message.signbuilder.lcd.locked_by": "Cet écran LCD est verrouillé par %s !"
 }

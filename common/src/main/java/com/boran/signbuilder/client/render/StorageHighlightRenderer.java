@@ -1,6 +1,7 @@
 package com.boran.signbuilder.client.render;
 
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractChestBlock;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -156,18 +158,29 @@ public class StorageHighlightRenderer {
         Matrix4f worldMat = poseStack.last().pose();
 
         for (HighlightEntry entry : snapshot) {
-            float x0 = entry.minPos.getX() + 0.035f;
-            float y0 = entry.minPos.getY() + 0.008f;
-            float z0 = entry.minPos.getZ() + 0.035f;
-            float x1 = entry.maxPos.getX() + 0.965f;
-            float y1 = entry.maxPos.getY() + 0.955f;
-            float z1 = entry.maxPos.getZ() + 0.965f;
+            boolean isChest = mc.level.getBlockState(entry.minPos).getBlock() instanceof AbstractChestBlock;
+            float x0, y0, z0, x1, y1, z1;
+            if (isChest) {
+                x0 = entry.minPos.getX() + 0.035f;
+                y0 = entry.minPos.getY() + 0.008f;
+                z0 = entry.minPos.getZ() + 0.035f;
+                x1 = entry.maxPos.getX() + 0.965f;
+                y1 = entry.maxPos.getY() + 0.955f;
+                z1 = entry.maxPos.getZ() + 0.965f;
+            } else {
+                x0 = entry.minPos.getX() - 0.004f;
+                y0 = entry.minPos.getY() - 0.004f;
+                z0 = entry.minPos.getZ() - 0.004f;
+                x1 = entry.maxPos.getX() + 1.004f;
+                y1 = entry.maxPos.getY() + 1.004f;
+                z1 = entry.maxPos.getZ() + 1.004f;
+            }
 
             drawTranslucentBox(xrayVc, worldMat, x0, y0, z0, x1, y1, z1, edgeR, edgeG, edgeB, fillA);
             drawWireframeBeams(xrayVc, worldMat, x0, y0, z0, x1, y1, z1, 0.018f + 0.005f * pulse, edgeR, edgeG, edgeB, edgeA);
         }
 
-        bufferSource.endBatch(HighlightRenderTypes.XRAY_QUADS);
+        endBatchWithoutDepth(bufferSource, HighlightRenderTypes.XRAY_QUADS);
         poseStack.popPose();
 
         snapshot.sort((a, b) -> {
@@ -219,7 +232,7 @@ public class StorageHighlightRenderer {
             fillRect2D(pillVc, pillMat, left, top, left + pillW, top + pillH, 8, 16, 26, pillAlpha);
             drawRectOutline2D(pillVc, pillMat, left, top, pillW, pillH, 1.0f, edgeR, edgeG, edgeB, pillBorderAlpha);
             fillRect2D(pillVc, pillMat, -2.5f, top + pillH, 2.5f, top + pillH + 2.5f, edgeR, edgeG, edgeB, pillBorderAlpha);
-            bufferSource.endBatch(HighlightRenderTypes.XRAY_QUADS);
+            endBatchWithoutDepth(bufferSource, HighlightRenderTypes.XRAY_QUADS);
 
             font.drawInBatch(
                     countLabel,
@@ -233,7 +246,7 @@ public class StorageHighlightRenderer {
                     0,
                     15728880
             );
-            bufferSource.endBatch();
+            endBatchWithoutDepth(bufferSource, null);
 
             poseStack.pushPose();
             poseStack.translate(left + 10.0f, top + pillH * 0.5f, 0.4f);
@@ -258,6 +271,24 @@ public class StorageHighlightRenderer {
             }
 
             poseStack.popPose();
+        }
+    }
+
+    private static void endBatchWithoutDepth(MultiBufferSource.BufferSource bufferSource, RenderType type) {
+        boolean depthWasEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        RenderSystem.disableDepthTest();
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        try {
+            if (type != null) {
+                bufferSource.endBatch(type);
+            } else {
+                bufferSource.endBatch();
+            }
+        } finally {
+            if (depthWasEnabled) {
+                RenderSystem.enableDepthTest();
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            }
         }
     }
 
