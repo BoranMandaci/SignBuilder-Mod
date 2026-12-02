@@ -18,6 +18,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class SignPressMenu extends AbstractContainerMenu {
+    public static final int CONCRETE_PER_SIGN = 4;
+    public static final int INVENTORY_TOP = 112;
+    public static final int HOTBAR_TOP = INVENTORY_TOP + 58;
+
     public final SignPressBlockEntity blockEntity;
     private final ContainerLevelAccess levelAccess;
 
@@ -53,7 +57,7 @@ public class SignPressMenu extends AbstractContainerMenu {
             public void onTake(Player player, ItemStack stack) {
                 if (!isQuickCrafting) {
                     ItemStack input = blockEntity.getItem(0);
-                    input.shrink(stack.getCount() * 4);
+                    input.shrink(stack.getCount() * CONCRETE_PER_SIGN);
                     setupResultSlot();
                 }
 
@@ -76,7 +80,7 @@ public class SignPressMenu extends AbstractContainerMenu {
     public void setupResultSlot() {
         ItemStack input = blockEntity.getItem(0);
 
-        if (!this.selectedBlock.isEmpty() && input.getItem() == Items.WHITE_CONCRETE && input.getCount() >= 4) {
+        if (!this.selectedBlock.isEmpty() && input.getItem() == Items.WHITE_CONCRETE && input.getCount() >= CONCRETE_PER_SIGN) {
             Item resultItem = this.selectedBlock.equals("backplate")
                     ? ModBlocks.BACKPLATE_ITEM.get()
                     : BuiltInRegistries.ITEM.getValue(ResourceLocation.fromNamespaceAndPath("signbuilder", this.selectedBlock));
@@ -84,7 +88,7 @@ public class SignPressMenu extends AbstractContainerMenu {
             if (resultItem != null && resultItem != Items.AIR) {
                 int amountToCraft = 1;
                 if (this.craftMax) {
-                    amountToCraft = input.getCount() / 4;
+                    amountToCraft = input.getCount() / CONCRETE_PER_SIGN;
                     amountToCraft = Math.min(amountToCraft, resultItem.getDefaultMaxStackSize());
                 }
 
@@ -105,14 +109,14 @@ public class SignPressMenu extends AbstractContainerMenu {
     private void addPlayerInventory(Inventory playerInventory) {
         for (int i = 0; i < 3; ++i) {
             for (int l = 0; l < 9; ++l) {
-                this.addSlot(new Slot(playerInventory, l + i * 9 + 9, 8 + l * 18, 84 + i * 18));
+                this.addSlot(new Slot(playerInventory, l + i * 9 + 9, 8 + l * 18, INVENTORY_TOP + i * 18));
             }
         }
     }
 
     private void addPlayerHotbar(Inventory playerInventory) {
         for (int i = 0; i < 9; ++i) {
-            this.addSlot(new Slot(playerInventory, i, 8 + i * 18, 142));
+            this.addSlot(new Slot(playerInventory, i, 8 + i * 18, HOTBAR_TOP));
         }
     }
 
@@ -139,7 +143,7 @@ public class SignPressMenu extends AbstractContainerMenu {
                     int taken = originalCount - currentStack.getCount();
                     if (taken > 0) {
                         ItemStack input = blockEntity.getItem(0);
-                        input.shrink(taken * 4);
+                        input.shrink(taken * CONCRETE_PER_SIGN);
 
                         slot.onTake(player, currentStack);
                         setupResultSlot();

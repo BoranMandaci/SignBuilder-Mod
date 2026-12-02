@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "Righe di testo",
+  "gui.signbuilder.lcd.editor.variables": "Variabili",
+  "gui.signbuilder.lcd.editor.display": "Visualizzazione",
+  "gui.signbuilder.lcd.editor.line_effect": "Effetti di riga",
+  "gui.signbuilder.press.craft_max_hint": "Maiusc + clic: lotto",
+  "gui.signbuilder.blueprint.symbols": "Simboli",
+  "gui.signbuilder.search.empty": "Nessun risultato",
+  "gui.signbuilder.palette.standard": "Colori standard",
+  "gui.signbuilder.palette.custom": "Colori personalizzati ed effetti",
   "item.signbuilder.paint_brush": "Pennello",
   "block.signbuilder.letter_a": "Lettera A",
   "block.signbuilder.letter_b": "Lettera B",

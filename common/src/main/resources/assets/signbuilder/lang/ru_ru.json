@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "Строки текста",
+  "gui.signbuilder.lcd.editor.variables": "Переменные",
+  "gui.signbuilder.lcd.editor.display": "Отображение",
+  "gui.signbuilder.lcd.editor.line_effect": "Эффекты строк",
+  "gui.signbuilder.press.craft_max_hint": "Shift + клик: партия",
+  "gui.signbuilder.blueprint.symbols": "Символы",
+  "gui.signbuilder.search.empty": "Ничего не найдено",
+  "gui.signbuilder.palette.standard": "Стандартные цвета",
+  "gui.signbuilder.palette.custom": "Свои цвета и эффекты",
   "item.signbuilder.paint_brush": "Кисть",
   "block.signbuilder.letter_a": "Буква A",
   "block.signbuilder.letter_b": "Буква B",

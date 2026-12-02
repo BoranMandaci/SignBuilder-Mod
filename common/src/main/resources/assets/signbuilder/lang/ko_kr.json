@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "텍스트 줄",
+  "gui.signbuilder.lcd.editor.variables": "변수",
+  "gui.signbuilder.lcd.editor.display": "표시",
+  "gui.signbuilder.lcd.editor.line_effect": "줄 효과",
+  "gui.signbuilder.press.craft_max_hint": "Shift+클릭: 일괄 선택",
+  "gui.signbuilder.blueprint.symbols": "기호",
+  "gui.signbuilder.search.empty": "검색 결과 없음",
+  "gui.signbuilder.palette.standard": "기본 색상",
+  "gui.signbuilder.palette.custom": "사용자 지정 색상 및 효과",
   "item.signbuilder.paint_brush": "페인트 붓",
   "block.signbuilder.letter_a": "글자 A",
   "block.signbuilder.letter_b": "글자 B",

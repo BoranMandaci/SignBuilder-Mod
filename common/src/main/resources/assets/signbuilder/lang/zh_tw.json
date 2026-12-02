@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "文字行",
+  "gui.signbuilder.lcd.editor.variables": "變數",
+  "gui.signbuilder.lcd.editor.display": "顯示",
+  "gui.signbuilder.lcd.editor.line_effect": "行效果",
+  "gui.signbuilder.press.craft_max_hint": "Shift + 點擊：批次製作",
+  "gui.signbuilder.blueprint.symbols": "符號",
+  "gui.signbuilder.search.empty": "沒有搜尋結果",
+  "gui.signbuilder.palette.standard": "標準色彩",
+  "gui.signbuilder.palette.custom": "自訂色彩與特效",
   "item.signbuilder.paint_brush": "油漆刷",
   "block.signbuilder.letter_a": "字母 A",
   "block.signbuilder.letter_b": "字母 B",

@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "Textzeilen",
+  "gui.signbuilder.lcd.editor.variables": "Variablen",
+  "gui.signbuilder.lcd.editor.display": "Anzeige",
+  "gui.signbuilder.lcd.editor.line_effect": "Zeileneffekte",
+  "gui.signbuilder.press.craft_max_hint": "Umschalt-Klick: Serienfertigung",
+  "gui.signbuilder.blueprint.symbols": "Symbole",
+  "gui.signbuilder.search.empty": "Keine Treffer",
+  "gui.signbuilder.palette.standard": "Standardfarben",
+  "gui.signbuilder.palette.custom": "Eigene Farben und Effekte",
   "item.signbuilder.paint_brush": "Pinsel",
   "block.signbuilder.letter_a": "Buchstabe A",
   "block.signbuilder.letter_b": "Buchstabe B",

@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "テキスト行",
+  "gui.signbuilder.lcd.editor.variables": "変数",
+  "gui.signbuilder.lcd.editor.display": "表示",
+  "gui.signbuilder.lcd.editor.line_effect": "行の効果",
+  "gui.signbuilder.press.craft_max_hint": "Shift＋クリックで一括選択",
+  "gui.signbuilder.blueprint.symbols": "記号",
+  "gui.signbuilder.search.empty": "結果なし",
+  "gui.signbuilder.palette.standard": "標準色",
+  "gui.signbuilder.palette.custom": "カスタム色とエフェクト",
   "item.signbuilder.paint_brush": "ペイントブラシ",
   "block.signbuilder.letter_a": "文字 A",
   "block.signbuilder.letter_b": "文字 B",

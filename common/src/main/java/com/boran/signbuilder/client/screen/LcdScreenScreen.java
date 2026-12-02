@@ -8,7 +8,6 @@ import com.boran.signbuilder.client.render.LcdVisualAnimator;
 import com.boran.signbuilder.network.LocateStorageItemC2SPacket;
 import com.boran.signbuilder.network.ModMessages;
 import com.boran.signbuilder.network.UpdateLcdScreenC2SPacket;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -134,9 +133,83 @@ public class LcdScreenScreen extends Screen {
     private PillButton glowButton;
 
     private static final int PANEL_WIDTH = 356;
-    private static final int PANEL_HEIGHT = 258;
-    private static final int INSPECTOR_COLS = 8;
+    private static final int SIDEBAR_WIDTH = 150;
+    private static final int WIDE_HEIGHT = 210;
+    private static final int COMPACT_HEIGHT = 282;
+    private EditorLayout layout;
+
+    private record EditorLayout(boolean wide, int width, int height, SignBuilderUi.Viewport viewport) {
+        static EditorLayout fit(int screenWidth, int screenHeight) {
+            boolean wide = screenWidth >= PANEL_WIDTH + SIDEBAR_WIDTH + 12;
+            int width = wide ? PANEL_WIDTH + SIDEBAR_WIDTH : PANEL_WIDTH;
+            int height = wide ? WIDE_HEIGHT : COMPACT_HEIGHT;
+            return new EditorLayout(wide, width, height, SignBuilderUi.Viewport.fit(screenWidth, screenHeight, width, height));
+        }
+
+        int panelX() {
+            return wide ? SIDEBAR_WIDTH : 0;
+        }
+
+        int panelY() {
+            return wide ? -49 : 20;
+        }
+
+        int modeX(int index) {
+            return wide ? 12 : 14 + 111 * index;
+        }
+
+        int modeY(int index) {
+            return wide ? 34 + 24 * index : 28;
+        }
+
+        int modeWidth() {
+            return wide ? SIDEBAR_WIDTH - 24 : 106;
+        }
+
+    }
+    private static final int GALLERY_PAGE_SIZE = 12;
+    private static final int GALLERY_ANIMATION_COUNT = 60;
+    private static final int GALLERY_PAGE_COUNT = (GALLERY_ANIMATION_COUNT + GALLERY_PAGE_SIZE - 1) / GALLERY_PAGE_SIZE;
+    private static final int GALLERY_TILE_WIDTH = 98;
+    private static final int GALLERY_TILE_HEIGHT = 14;
+    private static final int INSPECTOR_COLS = 3;
+
+    private static int galleryTileX(int slot) {
+        return 18 + slot % 2 * 102;
+    }
+
+    private static int galleryTileY(int slot) {
+        return 113 + slot / 2 * 16;
+    }
     private static final int INSPECTOR_VIS_ROWS = 3;
+
+    private record InspectorGrid(int x, int y, int cellWidth, int totalRows) {
+        static final int GAP = 3;
+        static final int CELL_HEIGHT = 20;
+
+        static InspectorGrid forEntries(int panelX, int panelY, int entries) {
+            int rows = (entries + INSPECTOR_COLS - 1) / INSPECTOR_COLS;
+            int availableWidth = rows > INSPECTOR_VIS_ROWS ? 308 : 316;
+            return new InspectorGrid(panelX + 20, panelY + 150,
+                    (availableWidth - (INSPECTOR_COLS - 1) * GAP) / INSPECTOR_COLS, rows);
+        }
+
+        int maxScroll() {
+            return Math.max(0, totalRows - INSPECTOR_VIS_ROWS);
+        }
+
+        int cellX(int column) {
+            return x + column * (cellWidth + GAP);
+        }
+
+        int cellY(int row) {
+            return y + row * (CELL_HEIGHT + GAP);
+        }
+
+        int height() {
+            return INSPECTOR_VIS_ROWS * CELL_HEIGHT + (INSPECTOR_VIS_ROWS - 1) * GAP;
+        }
+    }
     private static final int LOOP_VIS_ROWS = 3;
 
     private static final int[] STEP_QUICK_SWATCHES = {
@@ -410,6 +483,13 @@ public class LcdScreenScreen extends Screen {
     }
 
     @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        syncInputsToState();
+        syncStepTextInputsToState();
+        super.resize(minecraft, width, height);
+    }
+
+    @Override
     protected void init() {
         this.textField1 = null;
         this.textField2 = null;
@@ -422,14 +502,13 @@ public class LcdScreenScreen extends Screen {
         this.draggingStepSatBri = false;
         this.draggingStepHue = false;
 
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
-
-        int mainModeY = panelY + 18;
+        this.layout = EditorLayout.fit(this.width, this.height);
+        int panelX = layout.panelX();
+        int panelY = layout.panelY();
         this.addRenderableWidget(new PillButton(
-                panelX + 14,
-                mainModeY,
-                106,
+                layout.modeX(0),
+                layout.modeY(0),
+                layout.modeWidth(),
                 18,
                 Component.translatable("gui.signbuilder.lcd.main_mode.text"),
                 () -> {
@@ -448,9 +527,9 @@ public class LcdScreenScreen extends Screen {
         ));
 
         this.addRenderableWidget(new PillButton(
-                panelX + 125,
-                mainModeY,
-                106,
+                layout.modeX(1),
+                layout.modeY(1),
+                layout.modeWidth(),
                 18,
                 Component.translatable("gui.signbuilder.lcd.main_mode.visual"),
                 () -> {
@@ -469,9 +548,9 @@ public class LcdScreenScreen extends Screen {
         ));
 
         this.addRenderableWidget(new PillButton(
-                panelX + 236,
-                mainModeY,
-                106,
+                layout.modeX(2),
+                layout.modeY(2),
+                layout.modeWidth(),
                 18,
                 Component.translatable("gui.signbuilder.lcd.main_mode.storage"),
                 () -> {
@@ -584,13 +663,13 @@ public class LcdScreenScreen extends Screen {
 
         int bottomY = panelY + 231;
         this.addRenderableWidget(new ModernActionButton(
-                panelX + 14, bottomY, 104, 20,
-                Component.translatable("gui.signbuilder.lcd.save"),
-                this::saveAndClose,
-                0xFF103A25, 0xFF00FF7F, 0xFFFFFFFF
+                panelX + 14, bottomY, 88, 20,
+                Component.translatable("gui.signbuilder.lcd.cancel"),
+                this::onClose,
+                0xFF26303B, 0xFF546477, 0xFFD4E0EE
         ));
         this.addRenderableWidget(new ModernActionButton(
-                panelX + 122, bottomY, 112, 20,
+                panelX + 106, bottomY, 112, 20,
                 Component.translatable(this.accessLocked
                         ? "gui.signbuilder.lcd.access.btn_locked"
                         : "gui.signbuilder.lcd.access.btn_public"),
@@ -600,10 +679,10 @@ public class LcdScreenScreen extends Screen {
                 0xFFFFFFFF
         ));
         this.addRenderableWidget(new ModernActionButton(
-                panelX + 238, bottomY, 104, 20,
-                Component.translatable("gui.signbuilder.lcd.cancel"),
-                this::onClose,
-                0xFF26303B, 0xFF546477, 0xFFD4E0EE
+                panelX + 222, bottomY, 120, 20,
+                Component.translatable("gui.signbuilder.lcd.save"),
+                this::saveAndClose,
+                0xFF103A25, 0xFF00FF7F, 0xFFFFFFFF
         ));
     }
 
@@ -675,9 +754,12 @@ public class LcdScreenScreen extends Screen {
         this.storageSearchField.setBordered(false);
         this.storageSearchField.setHint(Component.translatable("gui.signbuilder.lcd.storage.search_hint").withStyle(ChatFormatting.DARK_GRAY));
         this.storageSearchField.setValue(this.storageSearchQuery);
-        this.storageSearchField.setResponder(s -> {
-            this.storageSearchQuery = s;
-            this.storageScrollRow = 0;
+        this.storageSearchField.setResponder(ignored -> {
+            String value = this.storageSearchField.getValue();
+            if (!value.equals(this.storageSearchQuery)) {
+                this.storageSearchQuery = value;
+                this.storageScrollRow = 0;
+            }
         });
         this.storageSearchField.setTextColor(0xFFFFFFFF);
         this.addRenderableWidget(this.storageSearchField);
@@ -726,21 +808,20 @@ public class LcdScreenScreen extends Screen {
 
     private void initStorageMonitorTab(int panelX, int panelY) {
         String[] styleIcons = { "▦", "❖", "▤", "⇄", "◎", "≈" };
-        int tileStartX = panelX + 21;
-        int tileW = 102;
+        int tileStartX = panelX + 20;
+        int tileW = 86;
         int tileGap = 4;
-        int row1Y = panelY + 123;
-        int row2Y = panelY + 142;
+        int styleY = panelY + 127;
 
         for (int i = 0; i < 6; i++) {
             final int s = i;
-            int col = i % 3;
-            int rowY = (i < 3) ? row1Y : row2Y;
+            int col = i % 2;
+            int rowY = styleY + i / 2 * 26;
             String labelKey = "gui.signbuilder.lcd.storage.style." + i;
             String tipKey = "gui.signbuilder.lcd.storage.style." + i + ".tooltip";
 
             StyleTileButton styleBtn = new StyleTileButton(
-                    tileStartX + col * (tileW + tileGap), rowY, tileW, 17,
+                    tileStartX + col * (tileW + tileGap), rowY, tileW, 22,
                     styleIcons[i],
                     Component.translatable(labelKey),
                     () -> this.storageStyle = s,
@@ -750,9 +831,9 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(styleBtn);
         }
 
-        int[] filterSegX = { panelX + 21, panelX + 71, panelX + 120 };
-        int[] segW = { 50, 49, 50 };
-        int segY = panelY + 181;
+        int[] filterSegX = { panelX + 215, panelX + 255, panelX + 295 };
+        int[] segW = { 39, 39, 41 };
+        int segY = panelY + 131;
 
         for (int i = 0; i < 3; i++) {
             final int fm = i;
@@ -771,7 +852,6 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(filterBtn);
         }
 
-        int[] flowSegX = { panelX + 188, panelX + 238, panelX + 287 };
         for (int i = 0; i < 3; i++) {
             final int flm = i;
             String flKey = "gui.signbuilder.lcd.storage.flow_short." + i;
@@ -779,7 +859,7 @@ public class LcdScreenScreen extends Screen {
             int accent = (i == 0) ? 0xFF8AA0B8 : 0xFF00FF88;
             int fill = (i == 0) ? 0xFF1D2733 : 0xFF0E3624;
             SegmentedOptionButton flowBtn = new SegmentedOptionButton(
-                    flowSegX[i], segY, segW[i], 19, i,
+                    filterSegX[i], panelY + 175, segW[i], 19, i,
                     Component.translatable(flKey),
                     () -> this.storageFlowMode = flm,
                     () -> this.storageFlowMode == flm,
@@ -809,16 +889,16 @@ public class LcdScreenScreen extends Screen {
     }
 
     private void initTextAndSymbolsTab(int panelX, int panelY) {
-        int line1Y = panelY + 112;
+        int line1Y = panelY + 132;
         this.addRenderableWidget(new PillButton(
-                panelX + 14, line1Y, 64, 18,
+                panelX + 21, line1Y, 43, 18,
                 Component.translatable("gui.signbuilder.lcd.line1_label"),
                 () -> selectActiveLine(0),
                 () -> this.activeLine == 0,
                 0xFF00FFCC, 0xFF103438
         ));
 
-        this.textField1 = new EditBox(this.font, panelX + 82, line1Y, 240, 18, Component.translatable("gui.signbuilder.lcd.line1_hint"));
+        this.textField1 = new EditBox(this.font, panelX + 68, line1Y, 121, 18, Component.translatable("gui.signbuilder.lcd.line1_hint"));
         this.textField1.setMaxLength(256);
         this.textField1.setValue(this.line1);
         this.textField1.setResponder(s -> {
@@ -830,7 +910,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(this.textField1);
 
         ModernActionButton clearBtn1 = new ModernActionButton(
-                panelX + 325, line1Y, 17, 18, Component.literal("✕"),
+                panelX + 192, line1Y, 17, 18, Component.literal("✕"),
                 () -> {
                     this.line1 = "";
                     this.textField1.setValue("");
@@ -841,16 +921,16 @@ public class LcdScreenScreen extends Screen {
         clearBtn1.setTooltip(Tooltip.create(Component.translatable("gui.signbuilder.lcd.clear")));
         this.addRenderableWidget(clearBtn1);
 
-        int line2Y = panelY + 133;
+        int line2Y = panelY + 157;
         this.addRenderableWidget(new PillButton(
-                panelX + 14, line2Y, 64, 18,
+                panelX + 21, line2Y, 43, 18,
                 Component.translatable("gui.signbuilder.lcd.line2_label"),
                 () -> selectActiveLine(1),
                 () -> this.activeLine == 1,
                 0xFF00FFCC, 0xFF103438
         ));
 
-        this.textField2 = new EditBox(this.font, panelX + 82, line2Y, 240, 18, Component.translatable("gui.signbuilder.lcd.line2_hint"));
+        this.textField2 = new EditBox(this.font, panelX + 68, line2Y, 121, 18, Component.translatable("gui.signbuilder.lcd.line2_hint"));
         this.textField2.setMaxLength(256);
         this.textField2.setValue(this.line2);
         this.textField2.setResponder(s -> {
@@ -862,7 +942,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(this.textField2);
 
         ModernActionButton clearBtn2 = new ModernActionButton(
-                panelX + 325, line2Y, 17, 18, Component.literal("✕"),
+                panelX + 192, line2Y, 17, 18, Component.literal("✕"),
                 () -> {
                     this.line2 = "";
                     this.textField2.setValue("");
@@ -873,10 +953,10 @@ public class LcdScreenScreen extends Screen {
         clearBtn2.setTooltip(Tooltip.create(Component.translatable("gui.signbuilder.lcd.clear")));
         this.addRenderableWidget(clearBtn2);
 
-        int toolY = panelY + 153;
+        int toolY = panelY + 189;
 
         ModernActionButton boldBtn = new ModernActionButton(
-                panelX + 14, toolY, 18, 16, Component.literal("B"),
+                panelX + 21, toolY, 26, 16, Component.literal("B"),
                 () -> insertSymbolIntoActiveLine("&l"),
                 0xFF15202D, 0xFF354B64, 0xFF00FFCC
         );
@@ -884,7 +964,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(boldBtn);
 
         ModernActionButton italicBtn = new ModernActionButton(
-                panelX + 35, toolY, 18, 16, Component.literal("I"),
+                panelX + 50, toolY, 26, 16, Component.literal("I"),
                 () -> insertSymbolIntoActiveLine("&o"),
                 0xFF15202D, 0xFF354B64, 0xFF00FFCC
         );
@@ -892,7 +972,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(italicBtn);
 
         ModernActionButton underBtn = new ModernActionButton(
-                panelX + 56, toolY, 18, 16, Component.literal("U"),
+                panelX + 21, toolY + 18, 26, 16, Component.literal("U"),
                 () -> insertSymbolIntoActiveLine("&n"),
                 0xFF15202D, 0xFF354B64, 0xFF00FFCC
         );
@@ -900,22 +980,22 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(underBtn);
 
         ModernActionButton resetBtn = new ModernActionButton(
-                panelX + 77, toolY, 21, 16, Component.literal("⟲"),
+                panelX + 50, toolY + 18, 26, 16, Component.literal("⟲"),
                 () -> insertSymbolIntoActiveLine("&r"),
                 0xFF2A1C24, 0xFFFF4466, 0xFFFFAABB
         );
         resetBtn.setTooltip(Tooltip.create(Component.translatable("gui.signbuilder.lcd.format.reset")));
         this.addRenderableWidget(resetBtn);
 
-        int colorStartX = panelX + 102;
+        int colorStartX = panelX + 85;
         int swatchW = 20;
-        int swatchGap = 4;
+        int swatchGap = 5;
         for (int i = 0; i < FORMAT_COLOR_CODES.length; i++) {
             final String code = FORMAT_COLOR_CODES[i];
             int colRgb = FORMAT_COLOR_RGB[i];
-            int cx = colorStartX + i * (swatchW + swatchGap);
+            int cx = colorStartX + (i % 5) * (swatchW + swatchGap);
             ModernActionButton colBtn = new ModernActionButton(
-                    cx, toolY, swatchW, 16, Component.literal("■"),
+                    cx, toolY + (i / 5) * 18, swatchW, 16, Component.literal("■"),
                     () -> insertSymbolIntoActiveLine(code),
                     0xFF0E141C, colRgb, 0xFF000000 | colRgb
             );
@@ -923,20 +1003,17 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(colBtn);
         }
 
-        int dockRow1Y = panelY + 174;
-        int dockRow2Y = panelY + 200;
-        int varStartX = panelX + 17;
-        int varW = 62;
-        int varH = 22;
-        int varGap = 3;
+        int varY = panelY + 132;
+        int varW = 54;
+        int varH = 16;
 
         for (int i = 0; i < VAR_TAGS_R1.length; i++) {
             final String tag = VAR_TAGS_R1[i];
             final String nameKey = "gui.signbuilder.lcd.var." + VAR_NAMES_R1[i];
             final String tipKey = "gui.signbuilder.lcd.var." + VAR_NAMES_R1[i] + ".tooltip";
-            int vx = varStartX + i * (varW + varGap);
+            int vy = varY + i * 18;
             ModernActionButton varBtn = new ModernActionButton(
-                    vx, dockRow1Y, varW, varH, Component.translatable(nameKey),
+                    panelX + 227, vy, varW, varH, Component.translatable(nameKey),
                     () -> insertSymbolIntoActiveLine(tag),
                     0xFF102838, 0xFF00E5FF, 0xFF00FFCC
             );
@@ -948,9 +1025,9 @@ public class LcdScreenScreen extends Screen {
             final String tag = VAR_TAGS_R2[i];
             final String nameKey = "gui.signbuilder.lcd.var." + VAR_NAMES_R2[i];
             final String tipKey = "gui.signbuilder.lcd.var." + VAR_NAMES_R2[i] + ".tooltip";
-            int vx = varStartX + i * (varW + varGap);
+            int vy = varY + i * 18;
             ModernActionButton varBtn = new ModernActionButton(
-                    vx, dockRow2Y, varW, varH, Component.translatable(nameKey),
+                    panelX + 285, vy, varW, varH, Component.translatable(nameKey),
                     () -> insertSymbolIntoActiveLine(tag),
                     0xFF122230, 0xFF00FF88, 0xFFFFAA00
             );
@@ -971,14 +1048,14 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.align.center",
                 "gui.signbuilder.lcd.align.right"
         };
-        int[] alignX = { panelX + 14, panelX + 67, panelX + 122 };
-        int[] alignW = { 50, 52, 50 };
-        int alignY = panelY + 112;
+        int[] alignX = { panelX + 20, panelX + 67, panelX + 114 };
+        int[] alignW = { 44, 44, 44 };
+        int alignY = panelY + 128;
 
         for (int i = 0; i < 3; i++) {
             final int a = i;
             this.addRenderableWidget(new PillButton(
-                    alignX[i], alignY, alignW[i], 18,
+                    alignX[i], alignY, alignW[i], 15,
                     Component.translatable(alignLabels[i]),
                     () -> this.align = a,
                     () -> this.align == a,
@@ -998,13 +1075,13 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.size.2.tooltip",
                 "gui.signbuilder.lcd.size.3.tooltip"
         };
-        int[] sizeX = { panelX + 180, panelX + 221, panelX + 263, panelX + 304 };
-        int[] sizeW = { 38, 39, 38, 38 };
+        int[] sizeX = { panelX + 20, panelX + 55, panelX + 90, panelX + 125 };
+        int[] sizeW = { 32, 32, 32, 33 };
 
         for (int i = 0; i < 4; i++) {
             final int fs = i;
             PillButton sizeBtn = new PillButton(
-                    sizeX[i], alignY, sizeW[i], 18,
+                    sizeX[i], panelY + 146, sizeW[i], 15,
                     Component.translatable(sizeLabels[i]),
                     () -> this.fontSize = fs,
                     () -> this.fontSize == fs,
@@ -1014,16 +1091,16 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(sizeBtn);
         }
 
-        int lineTargetY = panelY + 133;
+        int lineTargetY = panelY + 128;
         this.addRenderableWidget(new PillButton(
-                panelX + 14, lineTargetY, 160, 16,
+                panelX + 179, lineTargetY, 78, 16,
                 Component.translatable("gui.signbuilder.lcd.line1_label"),
                 () -> this.animEditLine = 0,
                 () -> this.animEditLine == 0,
                 0xFF00FFCC, 0xFF103438
         ));
         this.addRenderableWidget(new PillButton(
-                panelX + 178, lineTargetY, 164, 16,
+                panelX + 260, lineTargetY, 77, 16,
                 Component.translatable("gui.signbuilder.lcd.line2_label"),
                 () -> this.animEditLine = 1,
                 () -> this.animEditLine == 1,
@@ -1054,19 +1131,14 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.mode.rainbow.tooltip",
                 "gui.signbuilder.lcd.mode.auto_scroll.tooltip"
         };
-        int[] modeX = { panelX + 14, panelX + 80, panelX + 146, panelX + 212, panelX + 278 };
-        int[] modeW = { 62, 62, 62, 62, 64 };
-        int modeRow1Y = panelY + 152;
-        int modeRow2Y = panelY + 171;
+        int effectY = panelY + 147;
 
         for (int i = 0; i < 10; i++) {
             final int m = i;
-            int col = i % 5;
-            int bx = modeX[col];
-            int bw = modeW[col];
-            int by = (i < 5) ? modeRow1Y : modeRow2Y;
+            int bx = panelX + 179 + i % 2 * 81;
+            int by = effectY + i / 2 * 16;
             PillButton btn = new PillButton(
-                    bx, by, bw, 17,
+                    bx, by, 78, 14,
                     Component.translatable(modeLabels[i]),
                     () -> {
                         if (this.animEditLine == 1) {
@@ -1088,14 +1160,14 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.speed.3",
                 "gui.signbuilder.lcd.speed.4"
         };
-        int[] speedX = { panelX + 14, panelX + 96, panelX + 178, panelX + 260 };
-        int[] speedW = { 78, 78, 78, 82 };
-        int speedY = panelY + 191;
+        int[] speedX = { panelX + 20, panelX + 55, panelX + 90, panelX + 125 };
+        int[] speedW = { 32, 32, 32, 33 };
+        int speedY = panelY + 164;
 
         for (int i = 0; i < 4; i++) {
             final int s = i + 1;
             this.addRenderableWidget(new PillButton(
-                    speedX[i], speedY, speedW[i], 17,
+                    speedX[i], speedY, speedW[i], 15,
                     Component.translatable(speedLabels[i]),
                     () -> this.speed = s,
                     () -> this.speed == s,
@@ -1103,12 +1175,12 @@ public class LcdScreenScreen extends Screen {
             ));
         }
 
-        int widgetY = panelY + 210;
-        int[] cornerX = { panelX + 14, panelX + 97, panelX + 180, panelX + 263 };
-        int[] cornerW = { 79, 79, 79, 79 };
+        int widgetY = panelY + 195;
+        int[] cornerX = { panelX + 20, panelX + 90, panelX + 20, panelX + 90 };
+        int[] cornerW = { 67, 68, 67, 68 };
 
         PillButton btnTL = new PillButton(
-                cornerX[0], widgetY, cornerW[0], 17,
+                cornerX[0], widgetY, cornerW[0], 14,
                 getWidgetCornerLabel("↖", this.widgetTL),
                 () -> {
                     this.widgetTL = (this.widgetTL + 1) % LcdTextFormatter.WIDGET_COUNT;
@@ -1122,7 +1194,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(btnTL);
 
         PillButton btnTR = new PillButton(
-                cornerX[1], widgetY, cornerW[1], 17,
+                cornerX[1], widgetY, cornerW[1], 14,
                 getWidgetCornerLabel("↗", this.widgetTR),
                 () -> {
                     this.widgetTR = (this.widgetTR + 1) % LcdTextFormatter.WIDGET_COUNT;
@@ -1136,7 +1208,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(btnTR);
 
         PillButton btnBL = new PillButton(
-                cornerX[2], widgetY, cornerW[2], 17,
+                cornerX[2], widgetY + 15, cornerW[2], 14,
                 getWidgetCornerLabel("↙", this.widgetBL),
                 () -> {
                     this.widgetBL = (this.widgetBL + 1) % LcdTextFormatter.WIDGET_COUNT;
@@ -1150,7 +1222,7 @@ public class LcdScreenScreen extends Screen {
         this.addRenderableWidget(btnBL);
 
         PillButton btnBR = new PillButton(
-                cornerX[3], widgetY, cornerW[3], 17,
+                cornerX[3], widgetY + 15, cornerW[3], 14,
                 getWidgetCornerLabel("↘", this.widgetBR),
                 () -> {
                     this.widgetBR = (this.widgetBR + 1) % LcdTextFormatter.WIDGET_COUNT;
@@ -1196,24 +1268,17 @@ public class LcdScreenScreen extends Screen {
     }
 
     private void initVisualAnimationsTab(int panelX, int panelY) {
-        int totalAnims = 60;
-        int totalPages = (totalAnims + 11) / 12;
-        int startIndex = this.visualPage * 12;
-        int endIndex = Math.min(startIndex + 12, totalAnims);
+        int startIndex = this.visualPage * GALLERY_PAGE_SIZE;
+        int endIndex = Math.min(startIndex + GALLERY_PAGE_SIZE, GALLERY_ANIMATION_COUNT);
 
-        int[] colX = { panelX + 14, panelX + 97, panelX + 180, panelX + 263 };
-        int colW = 79;
-        int row1Y = panelY + 111;
-        int row2Y = panelY + 129;
-        int row3Y = panelY + 147;
+
 
         for (int i = startIndex; i < endIndex; i++) {
             final int v = i + 1;
             int slot = i - startIndex;
-            int col = slot % 4;
-            int by = (slot < 4) ? row1Y : ((slot < 8) ? row2Y : row3Y);
+
             AnimTileButton btn = new AnimTileButton(
-                    colX[col], by, colW, 16,
+                    panelX + galleryTileX(slot), panelY + galleryTileY(slot), GALLERY_TILE_WIDTH, GALLERY_TILE_HEIGHT,
                     Component.translatable("gui.signbuilder.lcd.visual." + v),
                     () -> {
                         this.visualAnim = v;
@@ -1233,9 +1298,9 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(btn);
         }
 
-        int pageY = panelY + 166;
+        int pageY = panelY + 211;
         PillButton prevBtn = new PillButton(
-                panelX + 14, pageY, 44, 15,
+                panelX + 18, pageY, 28, 15,
                 Component.translatable("gui.signbuilder.lcd.prev_page"),
                 () -> {
                     if (this.visualPage > 0) {
@@ -1250,19 +1315,11 @@ public class LcdScreenScreen extends Screen {
         prevBtn.active = (this.visualPage > 0);
         this.addRenderableWidget(prevBtn);
 
-        this.addRenderableWidget(new PillButton(
-                panelX + 62, pageY, 232, 15,
-                Component.translatable("gui.signbuilder.lcd.page", (this.visualPage + 1), totalPages),
-                () -> {},
-                () -> true,
-                0xFFFFAA00, 0xFF141C25
-        ));
-
         PillButton nextBtn = new PillButton(
-                panelX + 298, pageY, 44, 15,
+                panelX + 190, pageY, 28, 15,
                 Component.translatable("gui.signbuilder.lcd.next_page"),
                 () -> {
-                    if (this.visualPage < totalPages - 1) {
+                    if (this.visualPage < GALLERY_PAGE_COUNT - 1) {
                         this.visualPage++;
                         this.clearWidgets();
                         this.init();
@@ -1271,7 +1328,7 @@ public class LcdScreenScreen extends Screen {
                 () -> false,
                 0xFFFFAA00, 0xFF2A1C10
         );
-        nextBtn.active = (this.visualPage < totalPages - 1);
+        nextBtn.active = (this.visualPage < GALLERY_PAGE_COUNT - 1);
         this.addRenderableWidget(nextBtn);
 
         String[] speedLabels = {
@@ -1280,14 +1337,12 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.speed.3",
                 "gui.signbuilder.lcd.speed.4"
         };
-        int[] speedColX = { panelX + 14, panelX + 96, panelX + 178, panelX + 260 };
-        int[] speedColW = { 78, 78, 78, 82 };
-        int speedY = panelY + 184;
+
 
         for (int i = 0; i < 4; i++) {
             final int s = i + 1;
             this.addRenderableWidget(new PillButton(
-                    speedColX[i], speedY, speedColW[i], 16,
+                    panelX + 233 + i % 2 * 52, panelY + 194 + i / 2 * 16, 49, 14,
                     Component.translatable(speedLabels[i]),
                     () -> this.speed = s,
                     () -> this.speed == s,
@@ -2555,18 +2610,15 @@ public class LcdScreenScreen extends Screen {
                 "gui.signbuilder.lcd.theme.gold.tooltip",
                 "gui.signbuilder.lcd.theme.steampunk.tooltip"
         };
-        int[] themeColX = { panelX + 14, panelX + 80, panelX + 146, panelX + 212, panelX + 278 };
-        int themeColW = 64;
-        int themeRow1Y = panelY + 112;
-        int themeRow2Y = panelY + 131;
-        int themeRow3Y = panelY + 150;
+        int themeX = panelX + 20;
+        int themeY = panelY + 128;
 
         for (int i = 0; i < 15; i++) {
             final int t = i;
-            int col = i % 5;
-            int by = (i < 5) ? themeRow1Y : ((i < 10) ? themeRow2Y : themeRow3Y);
+            int bx = themeX + i % 3 * 58;
+            int by = themeY + i / 3 * 19;
             PillButton btn = new PillButton(
-                    themeColX[col], by, themeColW, 16,
+                    bx, by, 55, 17,
                     Component.translatable(themeLabels[i]),
                     () -> {
                         this.theme = t;
@@ -2579,27 +2631,27 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(btn);
         }
 
-        int colorStartX = panelX + 14;
-        int colorY = panelY + 171;
-        int swatchW = 20;
-        int swatchGap = 4;
+        int colorStartX = panelX + 209;
+        int colorY = panelY + 128;
+        int swatchW = 28;
+        int swatchGap = 5;
 
         for (int i = 0; i < PRESET_COLORS.length; i++) {
             final int c = PRESET_COLORS[i];
             final String cKey = PRESET_COLOR_KEYS[i];
-            int sx = colorStartX + i * (swatchW + swatchGap);
+            int sx = colorStartX + i % 4 * (swatchW + swatchGap);
             ColorSwatchButton swatchBtn = new ColorSwatchButton(
-                    sx, colorY, swatchW, 18, c, cKey,
+                    sx, colorY + i / 4 * 19, swatchW, 16, c, cKey,
                     () -> { this.color = c; this.rainbow = false; },
                     () -> !this.rainbow && this.color == c
             );
             this.addRenderableWidget(swatchBtn);
         }
 
-        int rainbowX = panelX + 208;
+        int rainbowX = panelX + 209;
         int rainbowW = 60;
         PillButton rainbowBtn = new PillButton(
-                rainbowX, colorY, rainbowW, 18,
+                rainbowX, panelY + 172, rainbowW, 16,
                 Component.translatable("gui.signbuilder.lcd.rainbow"),
                 () -> this.rainbow = !this.rainbow,
                 () -> this.rainbow,
@@ -2608,10 +2660,10 @@ public class LcdScreenScreen extends Screen {
         rainbowBtn.setTooltip(Tooltip.create(Component.translatable("color.signbuilder.rainbow")));
         this.addRenderableWidget(rainbowBtn);
 
-        int pickerX = panelX + 272;
-        int pickerW = 70;
+        int pickerX = panelX + 273;
+        int pickerW = 61;
         PillButton pickerBtn = new PillButton(
-                pickerX, colorY, pickerW, 18,
+                pickerX, panelY + 172, pickerW, 16,
                 Component.translatable("gui.signbuilder.lcd.color_picker"),
                 () -> {
                     if (this.minecraft != null) {
@@ -2627,10 +2679,10 @@ public class LcdScreenScreen extends Screen {
         pickerBtn.setTooltip(Tooltip.create(Component.translatable("gui.signbuilder.color_picker.title")));
         this.addRenderableWidget(pickerBtn);
 
-        int glowY = panelY + 195;
+        int glowY = panelY + 192;
         if (this.mainMode == 0) {
             this.glowButton = new PillButton(
-                    panelX + 14, glowY, 162, 18,
+                    panelX + 209, glowY, 125, 15,
                     getGlowComponent(),
                     () -> {
                         this.glow = !this.glow;
@@ -2643,7 +2695,7 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(this.glowButton);
 
             PillButton fontBtn = new PillButton(
-                    panelX + 180, glowY, 162, 18,
+                    panelX + 209, glowY + 17, 125, 15,
                     getFontStyleComponent(),
                     () -> {
                         this.fontStyle = (this.fontStyle + 1) % LcdFontHelper.FONT_COUNT;
@@ -2657,7 +2709,7 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(fontBtn);
         } else {
             this.glowButton = new PillButton(
-                    panelX + 14, glowY, 162, 18,
+                    panelX + 209, glowY, 125, 15,
                     getGlowComponent(),
                     () -> {
                         this.glow = !this.glow;
@@ -2670,7 +2722,7 @@ public class LcdScreenScreen extends Screen {
             this.addRenderableWidget(this.glowButton);
 
             PillButton speedCycleBtn = new PillButton(
-                    panelX + 180, glowY, 162, 18,
+                    panelX + 209, glowY + 17, 125, 15,
                     Component.translatable("gui.signbuilder.lcd.speed." + Math.max(1, Math.min(4, this.speed))),
                     () -> {
                         this.speed = (this.speed % 4) + 1;
@@ -2905,11 +2957,13 @@ public class LcdScreenScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        mouseX = layout.viewport().x(mouseX);
+        mouseY = layout.viewport().y(mouseY);
         if (this.editingDurStepIdx >= 0) {
             boolean clickedActiveDurBox = false;
             if (this.mainMode == 1 && this.visualTab == 1 && this.loopSubView == 0 && !this.loopSteps.isEmpty()) {
-                int panelX = (this.width - PANEL_WIDTH) / 2;
-                int panelY = (this.height - PANEL_HEIGHT) / 2;
+                int panelX = layout.panelX();
+                int panelY = layout.panelY();
                 int maxScroll = Math.max(0, this.loopSteps.size() - LOOP_VIS_ROWS);
                 int scrollRow = Math.max(0, Math.min(maxScroll, this.loopScrollRow));
                 int visRow = this.editingDurStepIdx - scrollRow;
@@ -2932,8 +2986,8 @@ public class LcdScreenScreen extends Screen {
                 this.activeLine = 1;
             }
         } else if (this.mainMode == 1 && this.visualTab == 1 && this.loopSubView == 4) {
-            int pX = (this.width - PANEL_WIDTH) / 2;
-            int pY = (this.height - PANEL_HEIGHT) / 2;
+            int pX = layout.panelX();
+            int pY = layout.panelY();
             int bX = pX + 46;
             int bW = 168;
             if ((mouseX >= bX && mouseX < bX + bW && mouseY >= pY + 132 && mouseY < pY + 150)
@@ -2946,8 +3000,8 @@ public class LcdScreenScreen extends Screen {
                 if (this.stepText2Input != null) this.setFocused(this.stepText2Input);
             }
         } else if (this.mainMode == 1 && this.visualTab == 1 && (button == 0 || button == 1)) {
-            int panelX = (this.width - PANEL_WIDTH) / 2;
-            int panelY = (this.height - PANEL_HEIGHT) / 2;
+            int panelX = layout.panelX();
+            int panelY = layout.panelY();
 
             if (this.loopSubView == 0 && !this.loopSteps.isEmpty()) {
                 int boxX = panelX + 14;
@@ -3127,8 +3181,8 @@ public class LcdScreenScreen extends Screen {
                 }
             }
         } else if (this.mainMode == 2 && this.storageTab == 0 && (button == 0 || button == 1)) {
-            int panelX = (this.width - PANEL_WIDTH) / 2;
-            int panelY = (this.height - PANEL_HEIGHT) / 2;
+            int panelX = layout.panelX();
+            int panelY = layout.panelY();
             int barY = panelY + 112;
             if (button == 0 && this.storageSearchField != null
                     && mouseX >= panelX + 14 && mouseX < panelX + 226
@@ -3143,27 +3197,17 @@ public class LcdScreenScreen extends Screen {
             if (this.pinFromInventoryMode || (master != null && master.hasLinkedStorage())) {
                 List<InspectorEntry> entries = buildInspectorEntries(master);
                 if (!entries.isEmpty()) {
-                    int boxX = panelX + 14;
-                    int boxY = panelY + 133;
-                    int boxW = 328;
-                    int totalRows = Math.max(1, (entries.size() + INSPECTOR_COLS - 1) / INSPECTOR_COLS);
-                    int maxScroll = Math.max(0, totalRows - INSPECTOR_VIS_ROWS);
-                    int scrollRow = Math.max(0, Math.min(maxScroll, this.storageScrollRow));
-                    boolean hasScroll = totalRows > INSPECTOR_VIS_ROWS;
-                    int availGridW = hasScroll ? (boxW - 20) : (boxW - 12);
-                    int cellGap = 2;
-                    int cellW = (availGridW - (INSPECTOR_COLS - 1) * cellGap) / INSPECTOR_COLS;
-                    int cellH = 21;
-                    int gridStartY = boxY + 17;
+                    InspectorGrid grid = InspectorGrid.forEntries(panelX, panelY, entries.size());
+                    int scrollRow = Math.max(0, Math.min(grid.maxScroll(), this.storageScrollRow));
 
                     for (int r = 0; r < INSPECTOR_VIS_ROWS; r++) {
                         int actualRow = scrollRow + r;
                         for (int c = 0; c < INSPECTOR_COLS; c++) {
                             int idx = actualRow * INSPECTOR_COLS + c;
                             if (idx >= entries.size()) break;
-                            int cx = boxX + 6 + c * (cellW + cellGap);
-                            int cy = gridStartY + r * (cellH + cellGap);
-                            if (mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + cellH) {
+                            int cx = grid.cellX(c);
+                            int cy = grid.cellY(r);
+                            if (mouseX >= cx && mouseX < cx + grid.cellWidth() && mouseY >= cy && mouseY < cy + InspectorGrid.CELL_HEIGHT) {
                                 InspectorEntry clicked = entries.get(idx);
                                 if (this.pinFromInventoryMode || button == 1) {
                                     toggleWatchlistItem(clicked.stack());
@@ -3193,9 +3237,13 @@ public class LcdScreenScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        mouseX = layout.viewport().x(mouseX);
+        mouseY = layout.viewport().y(mouseY);
+        dragX /= layout.viewport().scale();
+        dragY /= layout.viewport().scale();
         if (this.mainMode == 1 && this.visualTab == 1 && this.loopSubView == 3 && (this.draggingStepSatBri || this.draggingStepHue)) {
-            int panelX = (this.width - PANEL_WIDTH) / 2;
-            int panelY = (this.height - PANEL_HEIGHT) / 2;
+            int panelX = layout.panelX();
+            int panelY = layout.panelY();
             int cardX = panelX + 14;
             int cardY = panelY + 131;
             if (this.draggingStepSatBri) {
@@ -3212,6 +3260,8 @@ public class LcdScreenScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        mouseX = layout.viewport().x(mouseX);
+        mouseY = layout.viewport().y(mouseY);
         this.draggingStepSatBri = false;
         this.draggingStepHue = false;
         return super.mouseReleased(mouseX, mouseY, button);
@@ -3219,6 +3269,8 @@ public class LcdScreenScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        mouseX = layout.viewport().x(mouseX);
+        mouseY = layout.viewport().y(mouseY);
         if (this.mainMode == 1 && this.visualTab == 1) {
             if (this.loopSubView == 0) {
                 commitDurationEdit(false);
@@ -3372,70 +3424,43 @@ public class LcdScreenScreen extends Screen {
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        layout.viewport().push(guiGraphics);
+        try {
+            renderEditor(guiGraphics, (int) Math.floor(layout.viewport().x(mouseX)), (int) Math.floor(layout.viewport().y(mouseY)), partialTick);
+        } finally {
+            guiGraphics.pose().popPose();
+        }
+    }
 
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
+    private void renderEditor(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        int panelX = layout.panelX();
+        int panelY = layout.panelY();
+        SignBuilderUi.drawPanel(guiGraphics, 0, 0, layout.width(), layout.height());
+        Component screenSize = Component.translatable("gui.signbuilder.lcd.screen_size_badge",
+                this.widthBlocks, this.heightBlocks, this.widthBlocks * this.heightBlocks);
+        SignBuilderUi.drawHeader(guiGraphics, font, 1, 1, layout.width() - 2, 21,
+                title, screenSize, SignBuilderUi.SCREEN_ACCENT);
 
-        guiGraphics.fill(panelX - 4, panelY + 4, panelX + PANEL_WIDTH + 4, panelY + PANEL_HEIGHT + 6, 0x66000000);
-        guiGraphics.fillGradient(panelX, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, 0xFF1B232E, 0xFF111720);
-        guiGraphics.renderOutline(panelX - 1, panelY - 1, PANEL_WIDTH + 2, PANEL_HEIGHT + 2, 0xFF354457);
-        guiGraphics.renderOutline(panelX + 1, panelY + 1, PANEL_WIDTH - 2, PANEL_HEIGHT - 2, 0x442B3746);
-
-        guiGraphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + 2, 0xFF00E5FF);
-
-        guiGraphics.drawString(this.font, Component.translatable("gui.signbuilder.lcd.title"), panelX + 14, panelY + 6, 0xFF00E5FF, true);
-
-        Component badgeComp = Component.translatable("gui.signbuilder.lcd.screen_size_badge", this.widthBlocks, this.heightBlocks, this.widthBlocks * this.heightBlocks);
-        int badgeW = this.font.width(badgeComp) + 8;
-        int badgeX = panelX + PANEL_WIDTH - 14 - badgeW;
-        guiGraphics.fill(badgeX, panelY + 4, badgeX + badgeW, panelY + 16, 0x55000000);
-        guiGraphics.renderOutline(badgeX, panelY + 4, badgeW, 12, 0xFF00FFCC);
-        guiGraphics.drawString(this.font, badgeComp, badgeX + 4, panelY + 6, 0xFF00FFCC, false);
-
-        int maxPrevW = 328;
-        int maxPrevH = 48;
-        float screenRatio = (float) this.widthBlocks / (float) this.heightBlocks;
-        int prevH = maxPrevH;
-        int prevW = Math.min(maxPrevW, Math.max(80, Math.round(prevH * screenRatio)));
-        int prevX = panelX + 14 + (maxPrevW - prevW) / 2;
-        int prevY = panelY + 39;
-
-        renderThemedMonitor(guiGraphics, prevX, prevY, prevW, prevH);
+        if (layout.wide()) {
+            SignBuilderUi.drawInset(guiGraphics, 8, 26, SIDEBAR_WIDTH - 14, layout.height() - 34, false);
+            SignBuilderUi.drawInset(guiGraphics, panelX + 6, 26, PANEL_WIDTH - 12, layout.height() - 34, false);
+        }
+        int workspaceY = panelY + 89;
+        SignBuilderUi.drawInset(guiGraphics, panelX + 10, workspaceY, 336, 140, false);
+        renderPreviewPane(guiGraphics);
 
         List<Component> storageHoverLines = null;
 
         if (this.mainMode == 0 && this.textTab == 0) {
-            int dockX = panelX + 14;
-            int dockY = panelY + 171;
-            int dockW = 328;
-            int dockH = 55;
-            guiGraphics.fill(dockX, dockY, dockX + dockW, dockY + dockH, 0xFF0B1017);
-            guiGraphics.renderOutline(dockX, dockY, dockW, dockH, 0xFF233242);
+            renderTextComposer(guiGraphics, panelX, panelY);
+        } else if (this.mainMode == 0 && this.textTab == 1) {
+            renderEffectsWorkspace(guiGraphics, panelX, panelY);
         } else if (this.mainMode == 1 && this.visualTab == 0) {
-            int infoX = panelX + 14;
-            int infoY = panelY + 203;
-            int infoW = 328;
-            int infoH = 25;
-            guiGraphics.fill(infoX, infoY, infoX + infoW, infoY + infoH, 0xFF0B1017);
-            guiGraphics.renderOutline(infoX, infoY, infoW, infoH, 0xFF283647);
-
-            String tipKey = "gui.signbuilder.lcd.visual." + this.visualAnim + ".tooltip";
-            String titleKey = "gui.signbuilder.lcd.visual." + this.visualAnim;
-            guiGraphics.drawString(this.font, Component.translatable(titleKey), infoX + 8, infoY + 3, 0xFFFFAA00, true);
-
-            Component rClickHint = Component.translatable("gui.signbuilder.lcd.loop.anim_tile_hint");
-            float hintW = this.font.width(rClickHint) * 0.68f;
-            if (hintW < infoW - 110) {
-                drawScaledText(guiGraphics, this.font, rClickHint, infoX + infoW - 7.0f - hintW, infoY + 4.5f, 0.68f, 0xFF00E5FF, false);
-            }
-
-            net.minecraft.network.chat.FormattedText trimmed = this.font.substrByWidth(Component.translatable(tipKey), infoW - 16);
-            guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimmed), infoX + 8, infoY + 13, 0xFF8EA0B4, false);
+            renderAnimationGallery(guiGraphics, panelX, panelY, mouseX, mouseY);
         } else if (this.mainMode == 1 && this.visualTab == 1) {
             if (this.loopSubView == 0) {
-                guiGraphics.fill(panelX + 100, panelY + 110, panelX + 198, panelY + 129, 0xFF060A0F);
-                guiGraphics.renderOutline(panelX + 100, panelY + 110, 98, 19, 0xFF223244);
+                drawEditorCard(guiGraphics, panelX + 10, panelY + 109, 336, 38, SignBuilderUi.ACCENT, null);
+                guiGraphics.fill(panelX + 17, panelY + 128, panelX + 338, panelY + 129, 0xFF405164);
 
                 int boxX = panelX + 14;
                 int boxY = panelY + 148;
@@ -3458,8 +3483,8 @@ public class LcdScreenScreen extends Screen {
                         this.loopShuffle ? "gui.signbuilder.lcd.loop.summary_shuffle" : "gui.signbuilder.lcd.loop.summary_seq",
                         this.loopSteps.size(), totalSec
                 );
-                drawScaledText(guiGraphics, this.font, sumComp, boxX + 7.0f, boxY + 3.5f, 0.70f,
-                        activeLoop ? (this.loopShuffle ? 0xFFFFCA62 : 0xFF66EEFF) : 0xFF7D93AA, false);
+                SignBuilderUi.drawText(guiGraphics, font, sumComp, boxX + 8, boxY + 3, activeLoop ? 135 : 310,
+                        activeLoop ? SignBuilderUi.ACCENT : SignBuilderUi.MUTED);
 
                 LcdScreenBlockEntity.LoopPlaybackState liveState = null;
                 if (activeLoop) {
@@ -3478,24 +3503,16 @@ public class LcdScreenScreen extends Screen {
                             : Component.translatable("gui.signbuilder.lcd.visual." + liveState.animId());
                     int remSec = Math.max(1, (int) Math.ceil((liveState.stepDurationMs() - liveState.elapsedMs()) / 1000.0));
                     String liveBadge = "▶ #" + (liveState.stepIndex() + 1) + " " + curName.getString() + " (" + remSec + "s)";
-                    float lbW = this.font.width(liveBadge) * 0.66f;
-                    if (lbW < boxW - 150) {
-                        drawScaledText(guiGraphics, this.font, Component.literal(liveBadge),
-                                boxX + boxW - 6.0f - lbW, boxY + 3.8f, 0.66f, 0xFF33FF99, false);
-                    }
+                    SignBuilderUi.drawText(guiGraphics, font, Component.literal(liveBadge),
+                            boxX + 150, boxY + 3, boxW - 158, 0xFF73DDB3);
                 }
 
                 if (this.loopSteps.isEmpty()) {
                     Component emptyTitle = Component.translatable("gui.signbuilder.lcd.loop.empty_title");
                     Component emptyDesc = Component.translatable("gui.signbuilder.lcd.loop.empty_desc");
                     drawScaledText(guiGraphics, this.font, emptyTitle, boxX + boxW / 2.0f, boxY + 31.0f, 0.85f, 0xFF00E5FF, true);
-                    net.minecraft.network.chat.FormattedText trimDesc = this.font.substrByWidth(emptyDesc, Math.round((boxW - 24) / 0.72f));
-                    float descW = this.font.width(trimDesc) * 0.72f;
-                    guiGraphics.pose().pushPose();
-                    guiGraphics.pose().translate(boxX + (boxW - descW) / 2.0f, boxY + 47.0f, 0.0f);
-                    guiGraphics.pose().scale(0.72f, 0.72f, 1.0f);
-                    guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimDesc), 0, 0, 0xFF849BB3, false);
-                    guiGraphics.pose().popPose();
+                    SignBuilderUi.drawControlLabel(guiGraphics, font, emptyDesc, boxX + 8, boxY + 45, boxW - 16, 12,
+                            SignBuilderUi.MUTED);
                 } else {
                     int maxScroll = Math.max(0, this.loopSteps.size() - LOOP_VIS_ROWS);
                     this.loopScrollRow = Math.max(0, Math.min(maxScroll, this.loopScrollRow));
@@ -3550,9 +3567,8 @@ public class LcdScreenScreen extends Screen {
                             animLabel = Component.translatable("gui.signbuilder.lcd.visual." + step.animId);
                         }
                         int animTextCol = step.animId == 0 ? 0xFF44FFE0 : (hovAnim ? 0xFFFFFFFF : 0xFFDCE8F5);
-                        net.minecraft.network.chat.FormattedText trimAnim = this.font.substrByWidth(animLabel, rl.animW() - 16);
-                        guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimAnim),
-                                rl.animX() + 5, rl.subY() + 4, animTextCol, false);
+                        SignBuilderUi.drawText(guiGraphics, font, animLabel, rl.animX() + 5, rl.subY() + 4,
+                                rl.animW() - 16, animTextCol);
                         guiGraphics.drawString(this.font, "▾", rl.animX() + rl.animW() - 8, rl.subY() + 4, hovAnim ? 0xFF00E5FF : 0xFF6B8299, false);
                         if (hovAnim) {
                             if (step.animId == 0) {
@@ -3725,12 +3741,7 @@ public class LcdScreenScreen extends Screen {
                 Component pickerHint = (this.loopPickerTarget >= 0)
                         ? Component.translatable("gui.signbuilder.lcd.loop.picker_hint_single", this.loopPickerTarget + 1)
                         : Component.translatable("gui.signbuilder.lcd.loop.picker_hint_multi");
-                net.minecraft.network.chat.FormattedText trimHint = this.font.substrByWidth(pickerHint, Math.round((infoW - 14) / 0.75f));
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().translate(infoX + 8.0f, infoY + 8.5f, 0.0f);
-                guiGraphics.pose().scale(0.75f, 0.75f, 1.0f);
-                guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimHint), 0, 0, 0xFF8CE6FF, false);
-                guiGraphics.pose().popPose();
+                SignBuilderUi.drawText(guiGraphics, font, pickerHint, infoX + 8, infoY + 7, infoW - 16, 0xFF8CE6FF);
             } else if (this.loopSubView == 2) {
                 int hdrX = panelX + 14;
                 int hdrY = panelY + 111;
@@ -3899,8 +3910,7 @@ public class LcdScreenScreen extends Screen {
                     String pinBadge = "★ " + this.watchlist.size() + "/" + LcdScreenBlockEntity.MAX_WATCHLIST_ITEMS;
                     int pinW = this.font.width(pinBadge);
                     Component invHeader = Component.translatable("gui.signbuilder.lcd.storage.inv_mode_header");
-                    net.minecraft.network.chat.FormattedText trimHdr = this.font.substrByWidth(invHeader, statW - pinW - 20);
-                    guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimHdr), statX + 6, statY + 4, 0xFFFFCC22, true);
+                    SignBuilderUi.drawText(guiGraphics, font, invHeader, statX + 6, statY + 4, statW - pinW - 20, 0xFFFFCC22);
                     guiGraphics.drawString(this.font, pinBadge, statX + statW - pinW - 6, statY + 4, 0xFFFFD700, true);
                     guiGraphics.fill(statX + 6, statY + 14, statX + statW - 6, statY + 15, 0x55FFCC22);
                 } else {
@@ -3924,8 +3934,8 @@ public class LcdScreenScreen extends Screen {
                     }
                     int rightW = this.font.width(rightStat);
 
-                    net.minecraft.network.chat.FormattedText trimmedHeader = this.font.substrByWidth(Component.literal(posHeader), Math.max(40, statW - rightW - 18));
-                    guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimmedHeader), statX + 6, statY + 3, 0xFF00FFCC, true);
+                    SignBuilderUi.drawText(guiGraphics, font, Component.literal(posHeader), statX + 6, statY + 3,
+                            statW - rightW - 18, 0xFF00FFCC);
                     guiGraphics.drawString(this.font, rightStat, statX + statW - rightW - 6, statY + 3, gaugeCol, true);
 
                     int barX = statX + 6;
@@ -3949,25 +3959,19 @@ public class LcdScreenScreen extends Screen {
                     int ew = this.font.width(emptyComp);
                     guiGraphics.drawString(this.font, emptyComp, statX + (statW - ew) / 2, statY + 46, 0xFF6E8298, false);
                 } else {
-                    int totalRows = Math.max(1, (entries.size() + INSPECTOR_COLS - 1) / INSPECTOR_COLS);
-                    int maxScroll = Math.max(0, totalRows - INSPECTOR_VIS_ROWS);
-                    if (this.storageScrollRow > maxScroll) this.storageScrollRow = maxScroll;
-                    if (this.storageScrollRow < 0) this.storageScrollRow = 0;
-
-                    boolean hasScroll = totalRows > INSPECTOR_VIS_ROWS;
-                    int availGridW = hasScroll ? (statW - 20) : (statW - 12);
-                    int cellGap = 2;
-                    int cellW = (availGridW - (INSPECTOR_COLS - 1) * cellGap) / INSPECTOR_COLS;
-                    int cellH = 21;
-                    int gridStartY = statY + 17;
+                    InspectorGrid grid = InspectorGrid.forEntries(panelX, panelY, entries.size());
+                    int maxScroll = grid.maxScroll();
+                    this.storageScrollRow = Math.max(0, Math.min(maxScroll, this.storageScrollRow));
+                    int cellW = grid.cellWidth();
+                    int cellH = InspectorGrid.CELL_HEIGHT;
                     boolean blink = (System.currentTimeMillis() / 420L) % 2L == 0L;
 
                     for (int r = 0; r < INSPECTOR_VIS_ROWS; r++) {
                         int actualRow = this.storageScrollRow + r;
                         for (int c = 0; c < INSPECTOR_COLS; c++) {
                             int idx = actualRow * INSPECTOR_COLS + c;
-                            int cx = statX + 6 + c * (cellW + cellGap);
-                            int cy = gridStartY + r * (cellH + cellGap);
+                            int cx = grid.cellX(c);
+                            int cy = grid.cellY(r);
 
                             if (idx >= entries.size()) {
                                 guiGraphics.fill(cx, cy, cx + cellW, cy + cellH, 0xFF0E151E);
@@ -3999,36 +4003,18 @@ public class LcdScreenScreen extends Screen {
                                 guiGraphics.renderFakeItem(entry.stack(), cx + 2, cy + 2);
                             }
 
-                            if (entry.pinned()) {
-                                guiGraphics.pose().pushPose();
-                                float pSc = 0.65f;
-                                int sw = Math.round(this.font.width("★") * pSc);
-                                guiGraphics.pose().translate(cx + cellW - sw - 2, cy + 2, 200.0f);
-                                guiGraphics.pose().scale(pSc, pSc, 1.0f);
-                                guiGraphics.drawString(this.font, "★", 0, 0, 0xFFFFD700, true);
-                                guiGraphics.pose().popPose();
-                            }
+                            int textX = cx + 21;
+                            int textWidth = cellW - 24;
+                            Component itemName = Component.literal((entry.pinned() ? "\u2605 " : "") + entry.name());
+                            SignBuilderUi.drawText(guiGraphics, font, itemName, textX, cy + 2, textWidth,
+                                    entry.pinned() ? 0xFFFFD777 : SignBuilderUi.TEXT);
 
+                            String amount = isOut ? "0" : LcdScreenBlockEntity.formatCompactCount(entry.count());
                             if (!this.pinFromInventoryMode && entry.rateHr() != 0) {
-                                guiGraphics.pose().pushPose();
-                                float fSc = 0.55f;
-                                String arrow = entry.rateHr() > 0 ? "▲" : "▼";
-                                int arrowCol = entry.rateHr() > 0 ? 0xFF22FF88 : 0xFFFF6644;
-                                guiGraphics.pose().translate(cx + 2, cy + 2, 200.0f);
-                                guiGraphics.pose().scale(fSc, fSc, 1.0f);
-                                guiGraphics.drawString(this.font, arrow, 0, 0, arrowCol, true);
-                                guiGraphics.pose().popPose();
+                                amount += entry.rateHr() > 0 ? " \u2191" : " \u2193";
                             }
-
-                            String cntStr = isOut ? "x0" : LcdScreenBlockEntity.formatCompactCount(entry.count());
-                            int cntCol = isOut ? 0xFFFF5555 : (this.pinFromInventoryMode ? 0xFFB8CCE0 : 0xFFFFCC44);
-                            guiGraphics.pose().pushPose();
-                            float sc = 0.65f;
-                            int cw = Math.round(this.font.width(cntStr) * sc);
-                            guiGraphics.pose().translate(cx + cellW - cw - 2, cy + cellH - 7, 200.0f);
-                            guiGraphics.pose().scale(sc, sc, 1.0f);
-                            guiGraphics.drawString(this.font, cntStr, 0, 0, cntCol, true);
-                            guiGraphics.pose().popPose();
+                            SignBuilderUi.drawText(guiGraphics, font, Component.literal(amount), textX, cy + 11, textWidth,
+                                    isOut ? 0xFFFF8888 : SignBuilderUi.MUTED);
 
                             if (hovered) {
                                 storageHoverLines = new ArrayList<>(5);
@@ -4068,12 +4054,12 @@ public class LcdScreenScreen extends Screen {
                         }
                     }
 
-                    if (hasScroll) {
+                    if (maxScroll > 0) {
                         int sbX = statX + statW - 10;
-                        int sbY = gridStartY;
-                        int sbH = INSPECTOR_VIS_ROWS * cellH + (INSPECTOR_VIS_ROWS - 1) * cellGap;
+                        int sbY = grid.y();
+                        int sbH = grid.height();
                         guiGraphics.fill(sbX, sbY, sbX + 3, sbY + sbH, 0xFF141E2A);
-                        int thumbH = Math.max(8, Math.round(sbH * ((float) INSPECTOR_VIS_ROWS / (float) totalRows)));
+                        int thumbH = Math.max(8, Math.round(sbH * ((float) INSPECTOR_VIS_ROWS / (float) grid.totalRows())));
                         int thumbY = sbY + Math.round((sbH - thumbH) * ((float) this.storageScrollRow / (float) maxScroll));
                         guiGraphics.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFF00E5FF);
                     }
@@ -4083,75 +4069,31 @@ public class LcdScreenScreen extends Screen {
                 Component quickHint = Component.translatable(this.pinFromInventoryMode
                         ? "gui.signbuilder.lcd.storage.quick_hint_inv"
                         : "gui.signbuilder.lcd.storage.quick_hint");
-                drawScaledText(guiGraphics, this.font, quickHint,
-                        statX + statW / 2.0f, statY + 87.5f, 0.68f,
-                        this.pinFromInventoryMode ? 0xFFD4B54A : 0xFF7FA6C9, true);
+                SignBuilderUi.drawControlLabel(guiGraphics, font, quickHint, statX + 6, statY + 86, statW - 12, 9,
+                        this.pinFromInventoryMode ? 0xFFD4B54A : SignBuilderUi.MUTED);
             } else {
                 Component warnTitle = Component.translatable("gui.signbuilder.lcd.storage.no_linked");
                 Component warnDesc = Component.translatable("gui.signbuilder.lcd.storage.no_linked_desc");
                 guiGraphics.drawString(this.font, warnTitle, statX + 10, statY + 24, 0xFFFFAA00, true);
-                net.minecraft.network.chat.FormattedText trimmed = this.font.substrByWidth(warnDesc, statW - 20);
-                guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimmed), statX + 10, statY + 40, 0xFF8EA0B4, false);
+                SignBuilderUi.drawText(guiGraphics, font, warnDesc, statX + 10, statY + 40, statW - 20, SignBuilderUi.MUTED);
             }
         } else if (this.mainMode == 2 && this.storageTab == 1) {
             net.minecraft.world.level.Level level = this.minecraft != null ? this.minecraft.level : null;
             LcdScreenBlockEntity master = (level != null && this.masterPos != null && level.getBlockEntity(this.masterPos) instanceof LcdScreenBlockEntity be) ? be : null;
 
-            int styleCardX = panelX + 14;
-            int styleCardY = panelY + 111;
-            int styleCardW = 328;
-            int styleCardH = 52;
-            guiGraphics.fill(styleCardX, styleCardY, styleCardX + styleCardW, styleCardY + styleCardH, 0xFF0B1119);
-            guiGraphics.renderOutline(styleCardX, styleCardY, styleCardW, styleCardH, 0xFF263648);
-            guiGraphics.fill(styleCardX, styleCardY, styleCardX + 3, styleCardY + styleCardH, 0xFFFFAA00);
-            guiGraphics.fill(styleCardX + 3, styleCardY + 10, styleCardX + styleCardW - 2, styleCardY + 11, 0x26FFAA00);
-
-            drawScaledText(guiGraphics, this.font,
-                    Component.translatable("gui.signbuilder.lcd.storage.sec_style"),
-                    styleCardX + 8.0f, styleCardY + 2.5f, 0.70f, 0xFFFFB833, false);
-
-            Component activeStyleComp = Component.translatable("gui.signbuilder.lcd.storage.style." + Math.max(0, Math.min(5, this.storageStyle)));
-            float activeStyleW = this.font.width(activeStyleComp) * 0.68f;
-            drawScaledText(guiGraphics, this.font, activeStyleComp,
-                    styleCardX + styleCardW - 6.0f - activeStyleW, styleCardY + 2.5f, 0.68f, 0xFFFFDF8E, false);
-
-            int filterCardX = panelX + 14;
-            int modCardY = panelY + 166;
-            int modCardW = 161;
-            int modCardH = 39;
-            guiGraphics.fill(filterCardX, modCardY, filterCardX + modCardW, modCardY + modCardH, 0xFF0B1119);
-            guiGraphics.renderOutline(filterCardX, modCardY, modCardW, modCardH, 0xFF333120);
-            guiGraphics.fill(filterCardX, modCardY, filterCardX + 3, modCardY + modCardH, 0xFFFFCC22);
-            guiGraphics.fill(filterCardX + 7, modCardY + 15, filterCardX + 7 + 149, modCardY + 15 + 19, 0xFF060A0F);
-            guiGraphics.renderOutline(filterCardX + 6, modCardY + 14, 151, 21, 0xFF223040);
-
-            drawScaledText(guiGraphics, this.font,
-                    Component.translatable("gui.signbuilder.lcd.storage.sec_filter"),
-                    filterCardX + 8.0f, modCardY + 3.5f, 0.68f, 0xFFFFD24C, false);
-            String pinShort = "★" + this.watchlist.size() + "/" + LcdScreenBlockEntity.MAX_WATCHLIST_ITEMS;
-            float pinShortW = this.font.width(pinShort) * 0.66f;
-            drawScaledText(guiGraphics, this.font, Component.literal(pinShort),
-                    filterCardX + modCardW - 5.0f - pinShortW, modCardY + 3.5f, 0.66f, 0xFFFFE680, false);
-
-            int flowCardX = panelX + 181;
-            guiGraphics.fill(flowCardX, modCardY, flowCardX + modCardW, modCardY + modCardH, 0xFF0B1119);
-            guiGraphics.renderOutline(flowCardX, modCardY, modCardW, modCardH, 0xFF1F3830);
-            guiGraphics.fill(flowCardX, modCardY, flowCardX + 3, modCardY + modCardH, 0xFF00FF88);
-            guiGraphics.fill(flowCardX + 7, modCardY + 15, flowCardX + 7 + 149, modCardY + 15 + 19, 0xFF060A0F);
-            guiGraphics.renderOutline(flowCardX + 6, modCardY + 14, 151, 21, 0xFF223040);
-
-            drawScaledText(guiGraphics, this.font,
-                    Component.translatable("gui.signbuilder.lcd.storage.sec_flow"),
-                    flowCardX + 8.0f, modCardY + 3.5f, 0.68f, 0xFF33FF99, false);
+            drawEditorCard(guiGraphics, panelX + 14, panelY + 111, 188, 93, SignBuilderUi.ACCENT,
+                    "gui.signbuilder.lcd.storage.sec_style");
+            drawEditorCard(guiGraphics, panelX + 210, panelY + 111, 132, 43, 0xFFFFD24C, null);
+            SignBuilderUi.drawText(guiGraphics, font, Component.translatable("gui.signbuilder.lcd.storage.sec_filter"),
+                    panelX + 216, panelY + 117, 86, 0xFFFFD24C);
+            drawEditorCard(guiGraphics, panelX + 210, panelY + 156, 132, 48, 0xFF73DDB3,
+                    "gui.signbuilder.lcd.storage.sec_flow");
+            String pinShort = "\u2605 " + watchlist.size() + "/" + LcdScreenBlockEntity.MAX_WATCHLIST_ITEMS;
+            SignBuilderUi.drawText(guiGraphics, font, Component.literal(pinShort), panelX + 306, panelY + 117, 30, 0xFFFFE680);
             if (master != null && master.hasLinkedStorage()) {
-                int dispFlowMode = this.storageFlowMode > 0 ? this.storageFlowMode : 1;
-                String liveFlow = LcdScreenBlockEntity.formatFlowRateText(master.getStorageNetRatePerHour(), dispFlowMode, true, true);
-                int liveFlowCol = (this.storageFlowMode == 0)
-                        ? 0xFF64788C
-                        : (master.getStorageNetRatePerHour() > 0 ? 0xFF22FF88 : (master.getStorageNetRatePerHour() < 0 ? 0xFFFF6644 : 0xFF8EA0B4));
-                float lfW = this.font.width(liveFlow) * 0.66f;
-                drawScaledText(guiGraphics, this.font, Component.literal(liveFlow),
-                        flowCardX + modCardW - 5.0f - lfW, modCardY + 3.5f, 0.66f, liveFlowCol, false);
+                String rate = LcdScreenBlockEntity.formatFlowRateText(master.getStorageNetRatePerHour(),
+                        this.storageFlowMode > 0 ? this.storageFlowMode : 1, true, true);
+                SignBuilderUi.drawText(guiGraphics, font, Component.literal(rate), panelX + 216, panelY + 195, 119, SignBuilderUi.MUTED);
             }
 
             int sumX = panelX + 14;
@@ -4188,12 +4130,8 @@ public class LcdScreenScreen extends Screen {
                         miniBarX - slotInfoW - 6.0f, sumY + 7.0f, 0.75f, gaugeCol, false);
 
                 int maxLeftW = Math.max(40, miniBarX - slotInfoW - sumX - 18);
-                net.minecraft.network.chat.FormattedText trimTop = this.font.substrByWidth(Component.literal(leftTop), Math.round(maxLeftW / 0.78f));
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().translate(sumX + 8.0f, sumY + 6.8f, 0.0f);
-                guiGraphics.pose().scale(0.78f, 0.78f, 1.0f);
-                guiGraphics.drawString(this.font, net.minecraft.locale.Language.getInstance().getVisualOrder(trimTop), 0, 0, 0xFF00FFCC, true);
-                guiGraphics.pose().popPose();
+                SignBuilderUi.drawText(guiGraphics, font, Component.literal(leftTop), sumX + 8, sumY + 6,
+                        maxLeftW, 0xFF00FFCC);
             } else {
                 guiGraphics.fill(sumX, sumY, sumX + 3, sumY + sumH, 0xFFFFAA00);
                 drawScaledText(guiGraphics, this.font, Component.translatable("gui.signbuilder.lcd.storage.no_linked"),
@@ -4205,13 +4143,78 @@ public class LcdScreenScreen extends Screen {
                             sumX + sumW - descW - 7.0f, sumY + 7.2f, 0.68f, 0xFF7D92A8, false);
                 }
             }
+        } else {
+            drawEditorCard(guiGraphics, panelX + 14, panelY + 111, 183, 117, 0xFFE0A3E6, "gui.signbuilder.lcd.tab.theme");
+            drawEditorCard(guiGraphics, panelX + 203, panelY + 111, 139, 117, SignBuilderUi.ACCENT,
+                    "gui.signbuilder.color_picker.palette");
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         if (storageHoverLines != null && !storageHoverLines.isEmpty()) {
-            guiGraphics.renderComponentTooltip(this.font, storageHoverLines, mouseX, mouseY);
+            setTooltipForNextRenderPass(storageHoverLines.stream().map(Component::getVisualOrderText).toList());
         }
+    }
+
+    private void drawEditorCard(GuiGraphics graphics, int x, int y, int width, int height, int accent, String titleKey) {
+        SignBuilderUi.drawInset(graphics, x, y, width, height, false);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + 2, accent);
+        if (titleKey != null) {
+            SignBuilderUi.drawText(graphics, font, Component.translatable(titleKey), x + 6, y + 6, width - 12, accent);
+        }
+    }
+
+    private void renderTextComposer(GuiGraphics graphics, int x, int y) {
+        drawEditorCard(graphics, x + 14, y + 111, 201, 117, SignBuilderUi.SCREEN_ACCENT, "gui.signbuilder.lcd.editor.lines");
+        drawEditorCard(graphics, x + 221, y + 111, 121, 117, SignBuilderUi.ACCENT, "gui.signbuilder.lcd.editor.variables");
+        graphics.fill(x + 21, y + 180, x + 209, y + 181, 0xFF405164);
+        graphics.fill(x + 80, y + 189, x + 81, y + 223, 0xFF405164);
+    }
+
+    private void renderEffectsWorkspace(GuiGraphics graphics, int x, int y) {
+        drawEditorCard(graphics, x + 14, y + 111, 149, 117, SignBuilderUi.ACCENT, "gui.signbuilder.lcd.editor.display");
+        drawEditorCard(graphics, x + 173, y + 111, 169, 117, 0xFF73DDB3, "gui.signbuilder.lcd.editor.line_effect");
+        SignBuilderUi.drawText(graphics, font, Component.translatable("gui.signbuilder.lcd.widgets"),
+                x + 20, y + 183, 137, SignBuilderUi.MUTED);
+    }
+
+    private void renderAnimationGallery(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
+        SignBuilderUi.drawInset(graphics, x + 14, y + 110, 208, 118, false);
+        drawEditorCard(graphics, x + 227, y + 110, 115, 118, SignBuilderUi.ACCENT, null);
+        SignBuilderUi.drawControlLabel(graphics, font, Component.translatable("gui.signbuilder.lcd.page", visualPage + 1, GALLERY_PAGE_COUNT),
+                x + 49, y + 211, 138, 15, SignBuilderUi.MUTED);
+        int shown = Math.max(1, visualAnim);
+        for (int slot = 0; slot < GALLERY_PAGE_SIZE; slot++) {
+            int tileX = x + galleryTileX(slot);
+            int tileY = y + galleryTileY(slot);
+            if (mouseX >= tileX && mouseX < tileX + GALLERY_TILE_WIDTH
+                    && mouseY >= tileY && mouseY < tileY + GALLERY_TILE_HEIGHT) {
+                shown = visualPage * GALLERY_PAGE_SIZE + slot + 1;
+                break;
+            }
+        }
+        String key = "gui.signbuilder.lcd.visual." + shown;
+        SignBuilderUi.drawText(graphics, font, Component.translatable(key), x + 233, y + 118, 103, SignBuilderUi.ACCENT);
+        SignBuilderUi.drawParagraph(graphics, font, Component.translatable(key + ".tooltip"), x + 233, y + 132,
+                102, 44, SignBuilderUi.MUTED);
+        SignBuilderUi.drawSectionLabel(graphics, font, Component.translatable("gui.signbuilder.lcd.speed"), x + 233, y + 180, 101);
+    }
+
+    private void renderPreviewPane(GuiGraphics graphics) {
+        int viewportX = 14;
+        int viewportY = layout.wide() ? 124 : 54;
+        int viewportWidth = layout.wide() ? SIDEBAR_WIDTH - 28 : 328;
+        int viewportHeight = layout.wide() ? 68 : 48;
+        if (layout.wide()) {
+            SignBuilderUi.drawSectionLabel(graphics, font, Component.translatable("gui.signbuilder.lcd.preview"),
+                    viewportX, viewportY - 15, viewportWidth);
+        }
+        SignBuilderUi.drawInset(graphics, viewportX - 1, viewportY - 1, viewportWidth + 2, viewportHeight + 2, false);
+        float ratio = (float) widthBlocks / heightBlocks;
+        int previewWidth = Math.min(viewportWidth - 4, Math.max(16, Math.round((viewportHeight - 4) * ratio)));
+        int previewHeight = Math.min(viewportHeight - 4, Math.max(12, Math.round(previewWidth / ratio)));
+        renderThemedMonitor(graphics, viewportX + (viewportWidth - previewWidth) / 2,
+                viewportY + (viewportHeight - previewHeight) / 2, previewWidth, previewHeight);
     }
 
     private void renderThemedMonitor(GuiGraphics guiGraphics, int x, int y, int width, int height) {
@@ -4689,19 +4692,13 @@ public class LcdScreenScreen extends Screen {
         @Override
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             boolean selected = this.isSelected != null && this.isSelected.getAsBoolean();
-            boolean hovered = this.isHovered();
+            boolean hovered = this.active && this.isHoveredOrFocused();
 
-            int bg = selected ? this.activeBgColor : (hovered ? 0xFF2A3646 : 0xFF171E27);
-            int border = selected ? this.activeBorderColor : (hovered ? 0xFF5B6E84 : 0xFF2C3949);
-            int textColor = selected ? 0xFFFFFFFF : (hovered ? 0xFFE2EBF5 : 0xFFA0B2C4);
-
-            graphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, bg);
-            graphics.renderOutline(this.getX(), this.getY(), this.width, this.height, border);
-
+            int textColor = selected || hovered ? SignBuilderUi.TEXT : SignBuilderUi.MUTED;
+            SignBuilderUi.drawControl(graphics, getX(), getY(), width, height, activeBorderColor, selected, hovered, active);
             if (selected) {
-                graphics.fill(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + 2, this.activeBorderColor);
+                graphics.fill(getX() + 2, getY() + 2, getX() + 4, getY() + height - 2, activeBgColor);
             }
-
             drawAutoScaledButtonText(graphics, Minecraft.getInstance().font, this.getMessage(), this.getX(), this.getY(), this.width, this.height, textColor);
         }
 
@@ -4777,7 +4774,7 @@ public class LcdScreenScreen extends Screen {
 
         @Override
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            boolean hovered = this.isHovered();
+            boolean hovered = this.active && this.isHoveredOrFocused();
             int bg = hovered ? (this.baseBg + 0x00151515) : this.baseBg;
             int bColor = hovered ? 0xFFFFFFFF : this.border;
 

@@ -1,4 +1,13 @@
 {
+  "gui.signbuilder.lcd.editor.lines": "Metin satırları",
+  "gui.signbuilder.lcd.editor.variables": "Değişkenler",
+  "gui.signbuilder.lcd.editor.display": "Görünüm",
+  "gui.signbuilder.lcd.editor.line_effect": "Satır efektleri",
+  "gui.signbuilder.press.craft_max_hint": "Seri üretim için Shift + tıkla",
+  "gui.signbuilder.blueprint.symbols": "Simgeler",
+  "gui.signbuilder.search.empty": "Sonuç yok",
+  "gui.signbuilder.palette.standard": "Hazır renkler",
+  "gui.signbuilder.palette.custom": "Özel renkler ve efektler",
   "item.signbuilder.paint_brush": "Boya Fırçası",
   "block.signbuilder.letter_a": "A Harfi",
   "block.signbuilder.letter_b": "B Harfi",
