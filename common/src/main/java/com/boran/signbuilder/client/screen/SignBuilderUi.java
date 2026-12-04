@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.locale.Language;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import java.text.Normalizer;
@@ -30,8 +32,15 @@ public final class SignBuilderUi {
         static Viewport fit(int windowWidth, int windowHeight, int contentWidth, int contentHeight) {
             float scale = Math.max(0.1F, Math.min(1.0F, Math.min(
                     (windowWidth - 12.0F) / contentWidth, (windowHeight - 12.0F) / contentHeight)));
-            return new Viewport(scale, (windowWidth - contentWidth * scale) / 2.0F,
-                    (windowHeight - contentHeight * scale) / 2.0F);
+            float pixelsPerGuiUnit = (float) Minecraft.getInstance().getWindow().getGuiScale();
+            // Keep font texels aligned to whole framebuffer pixels even when the panel must shrink.
+            if (scale < 1.0F && scale * pixelsPerGuiUnit >= 1.0F) {
+                scale = (int) (scale * pixelsPerGuiUnit) / pixelsPerGuiUnit;
+            }
+            float left = (windowWidth - contentWidth * scale) / 2.0F;
+            float top = (windowHeight - contentHeight * scale) / 2.0F;
+            return new Viewport(scale, (int) (left * pixelsPerGuiUnit) / pixelsPerGuiUnit,
+                    (int) (top * pixelsPerGuiUnit) / pixelsPerGuiUnit);
         }
 
         double x(double mouseX) {
@@ -63,15 +72,19 @@ public final class SignBuilderUi {
 
     static void drawHeader(GuiGraphics graphics, Font font, int x, int y, int width, int height,
                            Component title, Component detail, int accent) {
-        graphics.fill(x, y, x + width, y + height, HEADER);
-        graphics.fill(x, y, x + width, y + 1, accent);
-        graphics.fill(x, y + height - 1, x + width, y + height, BORDER);
+        drawHeaderBackground(graphics, x, y, width, height, accent);
         int textY = y + (height - font.lineHeight) / 2;
         int detailWidth = detail == null ? 0 : Math.min(font.width(detail), width / 2 - 8);
         drawText(graphics, font, title, x + 9, textY, width - 18 - (detailWidth > 0 ? detailWidth + 8 : 0), TEXT);
         if (detail != null) {
             drawText(graphics, font, detail, x + width - detailWidth - 9, textY, detailWidth, MUTED);
         }
+    }
+
+    private static void drawHeaderBackground(GuiGraphics graphics, int x, int y, int width, int height, int accent) {
+        graphics.fill(x, y, x + width, y + height, HEADER);
+        graphics.fill(x, y, x + width, y + 1, accent);
+        graphics.fill(x, y + height - 1, x + width, y + height, BORDER);
     }
 
     public static void drawSectionLabel(GuiGraphics graphics, Font font, Component label, int x, int y, int width) {
@@ -123,6 +136,59 @@ public final class SignBuilderUi {
         graphics.pose().popPose();
     }
 
+    static void drawNativeHeader(GuiGraphics graphics, Font font, int x, int y, int width, int height,
+                                 Component title, Component detail, int accent) {
+        drawHeaderBackground(graphics, x, y, width, height, accent);
+        int textY = y + (height - font.lineHeight) / 2;
+        int detailWidth = detail == null ? 0 : Math.min(font.width(detail), width / 2 - 8);
+        drawNativeText(graphics, font, title, x + 9, textY, width - 18 - (detailWidth > 0 ? detailWidth + 8 : 0), TEXT);
+        if (detail != null) {
+            drawNativeText(graphics, font, detail, x + width - detailWidth - 9, textY, detailWidth, MUTED);
+        }
+    }
+
+    static void drawNativeText(GuiGraphics graphics, Font font, Component text, int x, int y, int width, int color) {
+        if (width <= 0) return;
+        if (font.width(text) <= width) {
+            graphics.drawString(font, text, x, y, color, false);
+        } else {
+            int ellipsis = font.width("\u2026");
+            if (width < ellipsis) return;
+            var shortened = font.getSplitter().headByWidth(text, width - ellipsis, Style.EMPTY);
+            graphics.drawString(font, Language.getInstance().getVisualOrder(shortened), x, y, color, false);
+            graphics.drawString(font, "\u2026", x + font.width(shortened), y, color, false);
+        }
+    }
+
+    static void drawNativeParagraph(GuiGraphics graphics, Font font, Component text, int x, int y,
+                                    int width, int height, int color) {
+        var lines = font.split(text, width);
+        int lineHeight = font.lineHeight + 1;
+        int visible = Math.min(lines.size(), (height + 1) / lineHeight);
+        for (int i = 0; i < visible; i++) {
+            var line = lines.get(i);
+            if (i == visible - 1 && visible < lines.size()) {
+                int ellipsis = font.width("\u2026");
+                int textWidth = Math.min(font.width(line), width - ellipsis);
+                graphics.enableScissor(x, y + i * lineHeight, x + textWidth, y + (i + 1) * lineHeight);
+                graphics.drawString(font, line, x, y + i * lineHeight, color, false);
+                graphics.disableScissor();
+                graphics.drawString(font, "\u2026", x + textWidth, y + i * lineHeight, color, false);
+                break;
+            }
+            graphics.drawString(font, line, x, y + i * lineHeight, color, false);
+        }
+    }
+
+    static void drawNativeControlLabel(GuiGraphics graphics, Font font, Component label,
+                                       int x, int y, int width, int height, int color) {
+        int margin = width < 14 ? 0 : 2;
+        int available = width - margin * 2;
+        int textWidth = Math.min(font.width(label), available);
+        drawNativeText(graphics, font, label, x + (width - textWidth) / 2,
+                y + (height - font.lineHeight) / 2, available, color);
+    }
+
     static void drawInset(GuiGraphics graphics, int x, int y, int width, int height, boolean focused) {
         graphics.fill(x, y, x + width, y + height, RECESSED);
         graphics.renderOutline(x, y, width, height, focused ? SCREEN_ACCENT : BORDER);
@@ -152,7 +218,7 @@ public final class SignBuilderUi {
                 || normalizeSearch(label.getString()).contains(query);
     }
 
-    static final class ActionButton extends AbstractButton {
+    static class ActionButton extends AbstractButton {
         private final boolean primary;
         private final Runnable action;
 
@@ -165,6 +231,10 @@ public final class SignBuilderUi {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             drawControl(graphics, getX(), getY(), width, height, ACCENT, primary, isHoveredOrFocused(), active);
+            renderLabel(graphics);
+        }
+
+        protected void renderLabel(GuiGraphics graphics) {
             drawControlLabel(graphics, Minecraft.getInstance().font, getMessage(), getX(), getY(), width, height,
                     active ? TEXT : MUTED);
         }
@@ -186,5 +256,16 @@ public final class SignBuilderUi {
     
     public static void drawCenteredStringNoShadow(GuiGraphics graphics, Font font, String text, int x, int y, int color) {
         graphics.drawString(font, text, x - font.width(text) / 2, y, color, true);
+    }
+    static final class NativeButton extends ActionButton {
+        NativeButton(int x, int y, int width, int height, Component label, boolean primary, Runnable action) {
+            super(x, y, width, height, label, primary, action);
+        }
+
+        @Override
+        protected void renderLabel(GuiGraphics graphics) {
+            drawNativeControlLabel(graphics, Minecraft.getInstance().font, getMessage(),
+                    getX(), getY(), width, height, active ? TEXT : MUTED);
+        }
     }
 }

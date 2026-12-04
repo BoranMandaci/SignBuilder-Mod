@@ -356,7 +356,499 @@ public class LcdVisualAnimator {
             case 58 -> renderPixelFire(vc, mat, light, g, x1, y1, w, h, baseColor, rainbow, t, lowDetail);
             case 59 -> renderVolcano(vc, mat, light, g, x1, y1, w, h, baseColor, rainbow, t, lowDetail);
             case 60 -> renderAquarium(vc, mat, light, g, x1, y1, w, h, baseColor, rainbow, t, lowDetail);
+            case 62 -> renderConveyor(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 63 -> renderPrism(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 64 -> renderRippleGrid(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 66 -> renderNightJunction(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 67 -> renderCitySkyline(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 68 -> renderElevatorShaft(vc, mat, light, g, x1, y1, w, h, baseColor, t);
+            case 69 -> renderTowerCrane(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
+            case 70 -> renderMetroDoors(vc, mat, light, g, x1, y1, w, h, baseColor, t, lowDetail);
         }
+    }
+
+    private static void renderConveyor(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                       float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        float deck = y + h * 0.68f;
+        float rollerY = deck + h * 0.06f;
+        int slots = lowDetail ? 5 : 8;
+        float pitch = w / slots;
+        float rollerPitch = pitch / 2;
+        float travel = (float) (time * 0.85 % 1.0) * pitch;
+        int steel = blendColor(color, 0x4D6574, 0.75f);
+        q(vc, mat, light, g, x, deck, x + w, deck + h * 0.15f, 0x14202B, 238);
+        q(vc, mat, light, g, x, deck, x + w, deck + h * 0.026f, steel, 250);
+        q(vc, mat, light, g, x, deck + h * 0.13f, x + w, deck + h * 0.15f, steel, 200);
+        for (int i = -1; i <= slots * 2; i++) {
+            float cx = x + i * rollerPitch + travel % rollerPitch;
+            float half = Math.min(rollerPitch * 0.21f, h * 0.037f);
+            q(vc, mat, light, g, cx - half, rollerY - half, cx + half, rollerY + half, steel, 205);
+            q(vc, mat, light, g, cx - half * 0.32f, rollerY - half * 0.45f, cx + half * 0.32f, rollerY + half * 0.45f, color, 210);
+        }
+
+        float scan = x + w * 0.68f;
+        float pole = Math.min(w * 0.035f, h * 0.09f);
+        float archY = y + h * 0.23f;
+        q(vc, mat, light, g, scan - pole, archY, scan + pole, deck, steel, 155);
+        q(vc, mat, light, g, scan - pole * 2.0f, archY, scan + pole * 2.0f, archY + h * 0.09f, steel, 240);
+        float boxWidth = Math.min(h * 0.44f, pitch * 0.69f);
+        float distanceToScan = w;
+        int batch = (int) ((time * 0.85) % 3);
+        for (int i = -1; i < slots; i++) {
+            float left = x + i * pitch + travel;
+            int variant = Math.floorMod(i - batch, 3);
+            float height = boxWidth * (0.64f + variant * 0.14f);
+            float top = deck - height;
+            float right = left + boxWidth;
+            int box = blendColor(color, 0xDC9956, 0.70f + variant * 0.07f);
+            q(vc, mat, light, g, left, top, right, deck, box, 255);
+            q(vc, mat, light, g, left, top, right, top + height * 0.13f, 0xF8D492, 240);
+            q(vc, mat, light, g, right - boxWidth * 0.16f, top + height * 0.13f, right, deck, 0x744B39, 210);
+            q(vc, mat, light, g, left + boxWidth * 0.38f, top, left + boxWidth * 0.57f, deck, 0xFFF0B5, 160);
+            if (!lowDetail) {
+                q(vc, mat, light, g, left + boxWidth * 0.10f, top + height * 0.56f,
+                        left + boxWidth * 0.32f, top + height * 0.78f, 0xFFF5DE, 235);
+            }
+            distanceToScan = Math.min(distanceToScan, Math.abs(left + boxWidth / 2 - scan));
+        }
+        if (distanceToScan < boxWidth * 0.63f) {
+            q(vc, mat, light, g, scan - pole * 0.18f, archY + h * 0.08f, scan + pole * 0.18f, deck, color, 240);
+            q(vc, mat, light, g, scan - pole * 0.75f, archY + h * 0.055f, scan + pole * 0.75f, archY + h * 0.09f, color, 255);
+        }
+    }
+
+    private static void renderPrism(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                    float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        int segments = lowDetail ? 14 : 27;
+        float distance = w / segments;
+        for (int i = 0; i < segments; i++) {
+            float x0 = x + i * distance;
+            float x1 = x0 + distance;
+            double phase = time * 1.45 - i * 6.0 / segments;
+            double next = phase - 6.0 / segments;
+            float y0 = y + h * (0.5f + 0.21f * (float) Math.sin(phase));
+            float y1 = y + h * (0.5f + 0.21f * (float) Math.sin(next));
+            float spread = h * (0.028f + 0.027f * (float) Math.abs(Math.cos(phase)));
+            int tint = blendColor(color, getRainbowColor(time * 0.095 + (double) i / segments), 0.78f);
+            drawLine(vc, mat, light, g, x0, y0, x1, y1, spread * 8.3f, tint, 45);
+            for (int band = -2; band <= 2; band++) {
+                int spectrum = blendColor(tint, getRainbowColor(time * 0.095 + (double) i / segments + band * 0.09), 0.55f);
+                drawLine(vc, mat, light, g, x0, y0 + spread * band, x1, y1 + spread * band,
+                        spread * 0.87f, spectrum, band == 0 ? 245 : 205);
+            }
+            if (!lowDetail) {
+                int shimmer = 60 + (int) (110 * Math.pow(Math.max(0, Math.cos(i * 0.48 - time * 2.8)), 4));
+                drawLine(vc, mat, light, g, x0, y0 - spread * 2.4f, x1, y1 - spread * 2.4f,
+                        Math.max(0.25f, spread * 0.24f), 0xDDF6FF, shimmer);
+            }
+        }
+    }
+
+    private static void renderRippleGrid(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                         float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        int rows = lowDetail ? 5 : 9;
+        int columns = Math.clamp(Math.round(w / h * rows), 5, lowDetail ? 16 : 28);
+        float dx = w / columns;
+        float dy = h / rows;
+        float unit = Math.min(dx, dy);
+        float originX = w * (0.5f + 0.19f * (float) Math.sin(time * 0.6));
+        float originY = h * (0.50f + 0.18f * (float) Math.cos(time * 0.47));
+        float wavelength = Math.min(w, h) * 0.27f;
+        float travel = (float) (time * 0.83 % 1.0);
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                float px = (column + 0.5f) * dx;
+                float py = (row + 0.5f) * dy;
+                float displacement = (float) Math.hypot(px - originX, py - originY);
+                double wave = Math.cos((displacement / wavelength - travel) * Math.PI * 2);
+                float crest = (float) Math.pow(Math.max(0, wave), 5);
+                float radius = unit * (0.105f + 0.22f * crest);
+                float cx = x + px;
+                float cy = y + py;
+                int tint = blendColor(color, 0xDAFCFF, crest * 0.76f);
+                if (!lowDetail && crest > 0.50f) {
+                    float halo = radius * 1.55f;
+                    q(vc, mat, light, g, cx - halo, cy - halo, cx + halo, cy + halo, color, (int) (65 * crest));
+                }
+                q(vc, mat, light, g, cx - radius, cy - radius, cx + radius, cy + radius, tint, 65 + (int) (190 * crest));
+            }
+        }
+    }
+
+    private static void renderNightJunction(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                            float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        for (int band = 0; band < 7; band++) {
+            q(vc, mat, light, g, x, y + h * band / 7, x + w, y + h * (band + 1) / 7,
+                    blendColor(0x080F21, 0x1D3046, band / 6f), 255);
+        }
+        float star = Math.max(0.27f, Math.min(w, h) * 0.011f);
+        for (int i = 0; i < (lowDetail ? 8 : 16); i++) {
+            float sx = x + w * ((13 + i * 67) % 101) / 102f;
+            float sy = y + h * ((5 + i * 37) % 89) / 205f;
+            int alpha = 115 + (int) (30 * Math.sin(time * 1.3 + i));
+            q(vc, mat, light, g, sx, sy, sx + star, sy + star, 0xCDE4F6, alpha);
+        }
+        if (g != null) {
+            g.drawSpecial(buffers -> new LcdNightJunction(buffers.getBuffer(net.minecraft.client.renderer.RenderType.gui()),
+                    g.pose().last().pose(), -1, x, y, w, h, lowDetail).render(color, time));
+        } else {
+            new LcdNightJunction(vc, mat, light, x, y, w, h, lowDetail).render(color, time);
+        }
+    }
+
+    private static void renderCitySkyline(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                          float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        float phase = (float) (time % 22) / 22;
+        float night = Math.clamp((float) Math.sin(phase * Math.PI) * 1.46f - 0.25f, 0, 1);
+        int upper = blendColor(0x354675, 0x080E27, night);
+        int lower = blendColor(0xF59A75, 0x283863, night);
+        for (int band = 0; band < 9; band++) {
+            q(vc, mat, light, g, x, y + h * band / 9, x + w, y + h * (band + 1) / 9,
+                    blendColor(upper, lower, (band + 0.5f) / 9), 255);
+        }
+        float star = Math.max(0.32f, Math.min(w, h) * 0.012f);
+        for (int i = 0; i < (lowDetail ? 7 : 15); i++) {
+            float sx = x + w * ((i * 53 + 11) % 97) / 97f;
+            float sy = y + h * ((i * 23 + 7) % 43) / 110f;
+            q(vc, mat, light, g, sx, sy, sx + star, sy + star, 0xD6EAFF, (int) (night * (150 + (i % 3) * 38)));
+        }
+
+        float orb = Math.min(w, h) * 0.08f;
+        drawFilledCircle(vc, mat, light, g, x + w * (0.14f + phase * 0.71f),
+                y + h * (phase < 0.5f ? 0.18f + phase * 1.15f : 0.76f - (phase - 0.5f) * 1.15f),
+                orb, orb, lowDetail ? 7 : 12, phase < 0.5f ? 0xFFD199 : 0xD1E3FF, 235);
+
+        int buildings = Math.clamp((int) (w / h * 9), 6, lowDetail ? 11 : 17);
+        float pitch = w / buildings;
+        for (int i = 0; i < buildings; i++) {
+            float back = h * (0.42f + ((i * 29 + 11) % 26) / 100f);
+            q(vc, mat, light, g, x + i * pitch, y + back, x + (i + 1) * pitch, y + h, blendColor(0x465376, 0x1B2441, night), 255);
+        }
+        for (int i = 0; i < buildings; i++) {
+            float left = x + (i + 0.08f) * pitch;
+            float bw = pitch * (0.76f + i % 3 * 0.07f);
+            float top = y + h * (0.36f + ((i * 17 + 9) % 38) / 100f);
+            int front = blendColor(0x172841, color, (i % 4) * 0.045f);
+            q(vc, mat, light, g, left, top, left + bw, y + h, front, 255);
+            q(vc, mat, light, g, left, top, left + bw, top + h * 0.018f, blendColor(front, 0x6D92B4, 0.52f), 255);
+            if (i % 4 == 1) {
+                q(vc, mat, light, g, left + bw * 0.62f, top - h * 0.10f, left + bw * 0.70f, top, 0x3D506A, 255);
+                q(vc, mat, light, g, left + bw * 0.62f, top - h * 0.10f, left + bw * 0.70f, top - h * 0.085f,
+                        0xEE6675, (int) (170 + 80 * Math.sin(time * 2)));
+            }
+            int rows = lowDetail ? 3 : 5;
+            for (int row = 0; row < rows; row++) {
+                for (int col = 0; col < 2; col++) {
+                    float wx = left + bw * (col * 0.41f + 0.15f);
+                    float wy = top + (y + h - top) * (row + 0.65f) / (rows + 1);
+                    float active = Math.clamp((night - ((i * 7 + row * 13 + col * 17) % 83) / 100f) * 4, 0, 1);
+                    q(vc, mat, light, g, wx, wy, wx + bw * 0.23f, wy + h * 0.022f,
+                            blendColor(0x365576, col == 0 ? 0xFFC975 : 0x93DCF7, active), 200);
+                }
+            }
+        }
+    }
+
+    private static void renderElevatorShaft(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                            float x, float y, float w, float h, int color, double time) {
+        float unit = Math.min(w, h);
+        float cabW = Math.min(w * 0.39f, h * 0.54f);
+        float cabH = h * 0.148f;
+        float cx = x + w * 0.50f;
+        float left = cx - cabW * 0.5f;
+        float right = cx + cabW * 0.5f;
+        float frame = Math.max(0.25f, unit * 0.013f);
+        float top = y + h * 0.235f;
+        float floorGap = h * 0.161f;
+        float phase = (float) (time % 30);
+        int leg = (int) (phase / 3.75f);
+        int from = leg <= 4 ? leg : 8 - leg;
+        int to = leg < 4 ? from + 1 : from - 1;
+        float local = phase % 3.75f;
+        float current = smoothStep(local, 1.70f, 3.75f, from, to);
+        float doors = smoothStep(local, 0.11f, 0.62f, 0, 1) - smoothStep(local, 1.10f, 1.64f, 0, 1);
+        float shaftLeft = left - cabW * 0.19f;
+        float shaftRight = right + cabW * 0.41f;
+        float head = y + h * 0.116f;
+        float floor = y + h * 0.97f;
+        int active = blendColor(0x66DCB2, color, 0.36f);
+
+        q(vc, mat, light, g, x, y, x + w, y + h, 0x152333, 255);
+        q(vc, mat, light, g, shaftLeft, head, shaftRight, floor, 0x080E17, 255);
+        q(vc, mat, light, g, shaftLeft, head, shaftLeft + frame, floor, 0x617B8B, 255);
+        q(vc, mat, light, g, shaftRight - frame, head, shaftRight, floor, 0x617B8B, 255);
+        q(vc, mat, light, g, left - frame * 1.7f, head, left - frame * 0.7f, floor, 0x496476, 255);
+        q(vc, mat, light, g, right + frame * 0.7f, head, right + frame * 1.7f, floor, 0x496476, 255);
+        q(vc, mat, light, g, shaftLeft, head, shaftRight, head + frame * 2, 0x4B5F75, 255);
+
+        for (int level = 0; level < 5; level++) {
+            float fy = top + floorGap * (4 - level);
+            float landingTop = fy - cabH * 0.43f;
+            float landingFloor = fy + cabH * 0.48f;
+            boolean stopped = from == level && local <= 1.70f;
+            for (int side = -1; side <= 1; side += 2) {
+                float edge = side < 0 ? shaftLeft : shaftRight;
+                float available = side < 0 ? shaftLeft - x : x + w - shaftRight;
+                float far = edge + side * available * 0.81f;
+                q(vc, mat, light, g, edge, landingTop, far, landingFloor, 0x263D4C, 255);
+                q(vc, mat, light, g, edge, landingFloor, far, landingFloor + frame, 0x6C8795, 255);
+                q(vc, mat, light, g, edge + side * available * 0.15f, landingTop + frame,
+                        edge + side * available * 0.61f, landingTop + frame * 2, stopped ? active : 0x456170, 255);
+                if (stopped && doors > 0) {
+                    q(vc, mat, light, g, edge, landingTop + frame * 2, edge + side * available * doors * 0.48f,
+                            landingFloor, 0xFFCC74, (int) (doors * 89));
+                }
+            }
+        }
+
+        float cabY = top + floorGap * (4 - current);
+        float cabTop = cabY - cabH * 0.5f;
+        float weightX = right + cabW * 0.23f;
+        float weightY = top + floorGap * current;
+        for (int side = -1; side <= 1; side += 2) {
+            float cable = cx + side * cabW * 0.10f;
+            q(vc, mat, light, g, cable, head, cable + frame * 0.41f, cabTop, 0x93A6B9, 255);
+        }
+        q(vc, mat, light, g, weightX, head, weightX + frame * 0.41f, weightY, 0x8399A8, 255);
+        q(vc, mat, light, g, weightX - cabW * 0.071f, weightY, weightX + cabW * 0.078f, weightY + cabH * 0.58f, 0x8394A7, 255);
+        q(vc, mat, light, g, weightX - cabW * 0.071f, weightY + cabH * 0.42f, weightX + cabW * 0.078f,
+                weightY + cabH * 0.58f, 0x4D5969, 255);
+
+        int shell = blendColor(0x79929B, color, 0.24f);
+        float doorInset = cabW * 0.10f;
+        float doorTop = cabY - cabH * 0.32f;
+        float doorBottom = cabY + cabH * 0.35f;
+        float gap = doors * cabW * 0.34f;
+        q(vc, mat, light, g, left, cabTop, right, cabY + cabH / 2, shell, 255);
+        q(vc, mat, light, g, left + doorInset, doorTop, right - doorInset, doorBottom, 0xE2A750, 255);
+        q(vc, mat, light, g, cx - gap, doorTop, cx + gap, doorTop + frame, 0xFFF2AC, 255);
+        q(vc, mat, light, g, left + doorInset, doorTop, cx - gap - frame * 0.18f, doorBottom, 0x375D70, 255);
+        q(vc, mat, light, g, cx + gap + frame * 0.18f, doorTop, right - doorInset, doorBottom, 0x547C8D, 255);
+        q(vc, mat, light, g, left, doorBottom, right, cabY + cabH * 0.47f, 0x253746, 255);
+
+        float signW = unit * 0.23f;
+        float sx = cx - signW / 2;
+        q(vc, mat, light, g, sx, y + h * 0.013f, sx + signW, head - frame * 0.4f, 0x070D17, 255);
+        draw7SegmentDigit(vc, mat, light, g, sx + unit * 0.029f, y + h * 0.028f, unit * 0.056f, h * 0.071f,
+                Math.round(current) + 1, active, 0x223747);
+        float ax = sx + signW * 0.71f;
+        float ay = y + h * 0.058f;
+        float direction = to > from ? -1 : 1;
+        float tip = ay + direction * unit * 0.024f;
+        drawLine(vc, mat, light, g, ax - unit * 0.024f, ay, ax, tip, frame, active, 255);
+        drawLine(vc, mat, light, g, ax, tip, ax + unit * 0.024f, ay, frame, active, 255);
+        q(vc, mat, light, g, ax - frame * 0.45f, ay, ax + frame * 0.45f, ay - direction * unit * 0.023f, active, 255);
+    }
+
+    private static void renderTowerCrane(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                         float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        float unit = Math.min(w, h);
+        float phase = (float) (time % 37);
+        int built = Math.min(4, (int) (phase / 8.5f));
+        float lift = phase % 8.5f;
+        float ground = y + h * 0.90f;
+        float boom = y + h * 0.205f;
+        float mast = x + w * 0.14f;
+        float mastW = Math.min(w * 0.14f, h * 0.18f);
+        float beam = Math.max(0.4f, unit * 0.015f);
+        float story = h * 0.108f;
+        float moduleW = w * 0.27f;
+        float stack = x + w * 0.37f;
+        float drop = x + w * 0.77f;
+        float sling = h * 0.075f;
+        boolean moving = built < 4 && lift > 0.40f && lift < 5.95f;
+        boolean placed = built < 4 && lift >= 5.95f;
+        int steel = blendColor(0xF0AE48, color, 0.22f);
+        int darkSteel = blendColor(steel, 0x492D2B, 0.37f);
+
+        for (int band = 0; band < 7; band++) {
+            q(vc, mat, light, g, x, y + h * band / 7, x + w, y + h * (band + 1) / 7,
+                    blendColor(0x172841, 0x79627D, (band + 0.5f) / 7), 255);
+        }
+        float sunset = unit * 0.12f;
+        drawFilledCircle(vc, mat, light, g, x + w * 0.81f, y + h * 0.46f, sunset, sunset, lowDetail ? 6 : 11, 0xF3BB83, 235);
+        for (int i = 0; i < 8; i++) {
+            float bx = x + i * w / 8;
+            float skyline = y + h * (0.57f + ((i * 7 + 3) % 5) * 0.045f);
+            q(vc, mat, light, g, bx, skyline, bx + w * 0.107f, ground, 0x32405A, 255);
+        }
+        q(vc, mat, light, g, x, ground, x + w, y + h, 0x202733, 255);
+        q(vc, mat, light, g, drop - moduleW * 0.60f, ground, drop + moduleW * 0.60f, ground + beam * 1.65f, 0x9CAAB1, 255);
+        q(vc, mat, light, g, stack - moduleW * 0.54f, ground, stack + moduleW * 0.54f, ground + beam * 1.65f, 0x826C58, 255);
+        int remainingSupplies = 4 - built - (moving || placed ? 1 : 0);
+        for (int i = 0; i < remainingSupplies; i++) {
+            drawCraneModule(vc, mat, light, g, stack, ground - (i + 1) * story, moduleW, story, beam);
+        }
+        for (int i = 0; i < built + (placed ? 1 : 0); i++) {
+            drawCraneModule(vc, mat, light, g, drop, ground - (i + 1) * story, moduleW, story, beam);
+        }
+
+        float mastLeft = mast - mastW / 2;
+        float mastRight = mast + mastW / 2;
+        float jibStart = x + w * 0.065f;
+        float jibEnd = x + w * 0.94f;
+        float peakY = y + h * 0.055f;
+        float boomBottom = boom + beam * 2.7f;
+        q(vc, mat, light, g, mastLeft - beam, ground - 2 * beam, mastRight + beam, ground + beam, 0x7C6D64, 255);
+        drawCraneTruss(vc, mat, light, g, mastLeft, boomBottom, mastRight, ground, lowDetail ? 4 : 7, beam, steel, false);
+        drawCraneTruss(vc, mat, light, g, jibStart, boom, jibEnd, boomBottom, lowDetail ? 5 : 8, beam, steel, true);
+        q(vc, mat, light, g, mast - beam * 0.7f, peakY, mast + beam * 0.75f, boom, darkSteel, 255);
+        drawCraneLine(vc, mat, light, g, mast, peakY, jibStart + beam, boom, beam * 0.32f, 0xD1B18C);
+        drawCraneLine(vc, mat, light, g, mast, peakY, jibEnd - beam, boom, beam * 0.32f, 0xD1B18C);
+        q(vc, mat, light, g, jibStart, boomBottom, jibStart + w * 0.084f, boomBottom + beam * 2.7f, 0x7C6560, 255);
+        q(vc, mat, light, g, mastRight, boomBottom, mastRight + mastW * 0.56f, boomBottom + h * 0.072f, 0xC69155, 255);
+        q(vc, mat, light, g, mastRight + beam * 0.3f, boomBottom + beam, mastRight + mastW * 0.47f,
+                boomBottom + h * 0.052f, 0x85C9D1, 255);
+        q(vc, mat, light, g, mast - beam * 0.75f, peakY - beam, mast + beam * 0.8f, peakY, 0xFF7360,
+                phase % 1.2f < 0.66f ? 255 : 87);
+
+        float pickupTop = ground - (4 - built) * story;
+        float depositTop = ground - (built + 1) * story;
+        float carryTop = y + h * 0.42f;
+        float trolleyX = smoothStep(lift, 2.05f, 3.7f, stack, drop);
+        trolleyX = smoothStep(lift, 6.56f, 7.8f, trolleyX, stack);
+        float loadTop = smoothStep(lift, 0.40f, 2.05f, pickupTop, carryTop);
+        loadTop = smoothStep(lift, 3.75f, 5.95f, loadTop, depositTop);
+        loadTop = smoothStep(lift, 6.12f, 6.55f, loadTop, carryTop);
+        loadTop = smoothStep(lift, 7.8f, 8.5f, loadTop, pickupTop + story);
+        if (built == 4) {
+            trolleyX = stack;
+            loadTop = ground;
+        }
+        float hookY = loadTop - sling;
+        q(vc, mat, light, g, trolleyX - beam * 1.6f, boomBottom - beam * 0.39f, trolleyX + beam * 1.6f,
+                boomBottom + beam * 1.6f, 0xFFE18C, 255);
+        q(vc, mat, light, g, trolleyX - beam * 0.23f, boomBottom + beam * 1.6f, trolleyX + beam * 0.23f,
+                hookY - beam, 0xD2D8D2, 255);
+        q(vc, mat, light, g, trolleyX - beam * 0.55f, hookY - beam, trolleyX + beam * 0.55f,
+                hookY, 0xFFE18C, 255);
+        if (moving) {
+            float anchor = moduleW * 0.36f;
+            drawCraneLine(vc, mat, light, g, trolleyX, hookY, trolleyX - anchor, loadTop, beam * 0.37f, 0xC7CABA);
+            drawCraneLine(vc, mat, light, g, trolleyX, hookY, trolleyX + anchor, loadTop, beam * 0.37f, 0xC7CABA);
+            drawCraneModule(vc, mat, light, g, trolleyX, loadTop, moduleW, story, beam);
+        }
+        float fade = Math.max(smoothStep(phase, 35.9f, 37, 0, 1), smoothStep(phase, 0, 0.52f, 1, 0));
+        q(vc, mat, light, g, x, y, x + w, y + h, 0x172438, (int) (fade * 255));
+    }
+
+    private static void drawCraneModule(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g, float center,
+                                        float top, float width, float height, float beam) {
+        float left = center - width / 2;
+        float right = center + width / 2;
+        float base = top + height;
+        float column = Math.min(beam * 0.95f, width * 0.09f);
+        q(vc, mat, light, g, left, top, right, top + beam * 0.78f, 0xCBD0CA, 255);
+        q(vc, mat, light, g, left, base - beam, right, base, 0x9CA8A7, 255);
+        for (int i = 0; i <= 3; i++) {
+            float support = left + i * (width - column) / 3;
+            q(vc, mat, light, g, support, top + beam * 0.78f, support + column, base - beam, 0xA9AFA7, 255);
+            if (i < 3) {
+                float next = support + (width - column) / 3;
+                float inset = Math.min(column, (next - support) * 0.15f);
+                q(vc, mat, light, g, support + column + inset, top + height * 0.39f, next - inset,
+                        top + height * 0.73f, i == 1 ? 0x7A9DAA : 0x5E7B8E, 255);
+            }
+        }
+    }
+
+    private static void drawCraneTruss(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g, float left, float top,
+                                       float right, float bottom, int braces, float beam, int color, boolean horizontal) {
+        if (horizontal) {
+            q(vc, mat, light, g, left, top, right, top + beam, color, 255);
+            q(vc, mat, light, g, left, bottom - beam, right, bottom, color, 255);
+        } else {
+            q(vc, mat, light, g, left, top, left + beam, bottom, color, 255);
+            q(vc, mat, light, g, right - beam, top, right, bottom, color, 255);
+        }
+        for (int i = 0; i < braces; i++) {
+            float start = (float) i / braces;
+            float end = (float) (i + 1) / braces;
+            boolean rising = i % 2 == 0;
+            if (horizontal) {
+                drawCraneLine(vc, mat, light, g, left + (right - left) * start, rising ? bottom : top,
+                        left + (right - left) * end, rising ? top : bottom, beam * 0.62f, color);
+            } else {
+                drawCraneLine(vc, mat, light, g, rising ? left : right, top + (bottom - top) * start,
+                        rising ? right : left, top + (bottom - top) * end, beam * 0.70f, color);
+            }
+        }
+    }
+
+    private static void drawCraneLine(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                      float x1, float y1, float x2, float y2, float width, int color) {
+        if (vc == null || mat == null) {
+            drawLine(vc, mat, light, g, x1, y1, x2, y2, width, color, 255);
+            return;
+        }
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length <= 0.001f) return;
+        float half = Math.max(0.35f, width * 0.5f) / length;
+        float nx = -dy * half;
+        float ny = dx * half;
+        float z = currentZ;
+        currentZ += 0.0008f;
+        int argb = 0xFF000000 | color;
+        vc.addVertex(mat, x1 + nx, y1 + ny, z).setColor(argb).setLight(light);
+        vc.addVertex(mat, x2 + nx, y2 + ny, z).setColor(argb).setLight(light);
+        vc.addVertex(mat, x2 - nx, y2 - ny, z).setColor(argb).setLight(light);
+        vc.addVertex(mat, x1 - nx, y1 - ny, z).setColor(argb).setLight(light);
+    }
+
+    private static void renderMetroDoors(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
+                                         float x, float y, float w, float h, int color, double time, boolean lowDetail) {
+        float phase = (float) (time % 13);
+        float floor = y + h * 0.77f;
+        float roof = y + h * 0.34f;
+        float unit = Math.min(w, h);
+        float line = Math.max(0.4f, unit * 0.012f);
+        int tileCount = lowDetail ? 8 : 15;
+        q(vc, mat, light, g, x, y, x + w, y + h, 0x152431, 255);
+        q(vc, mat, light, g, x, y + h * 0.17f, x + w, y + h * 0.29f, 0x304A59, 255);
+        for (int i = 0; i < tileCount; i++) {
+            float bx = x + w * i / tileCount;
+            q(vc, mat, light, g, bx, y + h * 0.285f, bx + line, floor, 0x385163, 135);
+            q(vc, mat, light, g, bx + w / tileCount * 0.18f, y + h * 0.125f, bx + w / tileCount * 0.73f,
+                    y + h * 0.146f, 0xB8E6E6, i % 3 == 0 ? 180 : 234);
+        }
+        q(vc, mat, light, g, x, floor + h * 0.03f, x + w, floor + h * 0.11f, 0xA5A46B, 230);
+        q(vc, mat, light, g, x, floor + h * 0.105f, x + w, y + h, 0x314453, 255);
+
+        float trainW = w * 0.86f;
+        float left = smoothStep(phase, 0.6f, 3.45f, x - trainW - line, x + w * 0.04f);
+        left = smoothStep(phase, 9.7f, 12.4f, left, x + w + line);
+        float doors = smoothStep(phase, 4.0f, 4.83f, 0, 1) - smoothStep(phase, 8.08f, 9.2f, 0, 1);
+        float right = left + trainW;
+        int stripe = blendColor(0x3DC19B, color, 0.47f);
+        q(vc, mat, light, g, left, roof + h * 0.035f, right, floor, 0xADC3C8, 255);
+        q(vc, mat, light, g, left + trainW * 0.03f, roof, right - trainW * 0.07f, roof + h * 0.05f, 0x819BA8, 255);
+        q(vc, mat, light, g, left, floor - h * 0.095f, right, floor - h * 0.045f, stripe, 255);
+        q(vc, mat, light, g, right - trainW * 0.11f, roof + h * 0.064f, right - trainW * 0.016f, roof + h * 0.18f, 0x1D3E55, 255);
+        q(vc, mat, light, g, right - trainW * 0.045f, floor - h * 0.09f, right - trainW * 0.013f, floor - h * 0.055f, 0xFFF0B0, 255);
+        for (int i = 0; i < 3; i++) {
+            float dx = left + trainW * (0.17f + 0.26f * i);
+            float doorW = trainW * 0.14f;
+            float doorTop = roof + h * 0.076f;
+            float doorBottom = floor - h * 0.026f;
+            float halfGap = doorW * 0.44f * doors;
+            q(vc, mat, light, g, dx - doorW / 2, doorTop, dx + doorW / 2, doorBottom, 0x343F49, 255);
+            q(vc, mat, light, g, dx - doorW / 2 + line, doorTop + line, dx + doorW / 2 - line, doorBottom - line, 0xFFE0A1, 245);
+            float doorEdge = Math.min(line, doorW * 0.12f);
+            float leftDoor = dx - doorW / 2 + doorEdge;
+            float rightDoor = dx + doorW / 2 - doorEdge;
+            q(vc, mat, light, g, leftDoor, doorTop + line, Math.max(leftDoor, dx - halfGap - doorEdge * 0.35f),
+                    doorBottom - line, 0x71919F, 255);
+            q(vc, mat, light, g, Math.min(rightDoor, dx + halfGap + doorEdge * 0.35f), doorTop + line, rightDoor,
+                    doorBottom - line, 0x71919F, 255);
+            if (!lowDetail || doors > 0.05f) {
+                int lamp = doors > 0.02f ? 0x63ECC0 : 0xFFD576;
+                q(vc, mat, light, g, dx - line, doorTop - line * 2, dx + line, doorTop - line, lamp, 250);
+            }
+            q(vc, mat, light, g, dx - trainW * 0.145f, doorTop, dx - trainW * 0.085f, doorTop + h * 0.095f, 0x264A5C, 255);
+        }
+        q(vc, mat, light, g, x, floor + h * 0.015f, x + w, floor + h * 0.028f, 0xE2C36B, 255);
     }
 
     private static void renderEqualizer(VertexConsumer vc, Matrix4f mat, int light, GuiGraphics g,
