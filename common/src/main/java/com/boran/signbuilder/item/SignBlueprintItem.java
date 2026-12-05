@@ -354,54 +354,8 @@ public class SignBlueprintItem extends Item {
         int frontTotal = frontCodePoints.size();
 
         if (!player.isCreative()) {
-            int totalBackplatesNeeded = 0;
-            Map<Item, Integer> totalLettersNeeded = new LinkedHashMap<>();
-
-            for (int p = 0; p < frontTotal; p++) {
-                int c = frontCodePoints.get(p);
-                if (c == ' ') continue;
-
-                Block blockToPlace = getBlockForChar(c);
-                if (blockToPlace == null) continue;
-
-                Block backBlockToPlace = null;
-                if (isDoubleSided && !backCodePoints.isEmpty()) {
-                    int backIdx = !isVertical ? ((frontTotal - 1) - p) : p;
-                    if (backIdx >= 0 && backIdx < backCodePoints.size()) {
-                        int backC = backCodePoints.get(backIdx);
-                        if (backC != ' ') {
-                            backBlockToPlace = getBlockForChar(backC);
-                        }
-                    }
-                }
-
-                if (withBackplate) {
-                    totalBackplatesNeeded += blocksPerChar;
-                }
-                if (backBlockToPlace == blockToPlace) {
-                    totalLettersNeeded.merge(blockToPlace.asItem(), blocksPerChar * 2, Integer::sum);
-                } else {
-                    totalLettersNeeded.merge(blockToPlace.asItem(), blocksPerChar, Integer::sum);
-                    if (backBlockToPlace != null) {
-                        totalLettersNeeded.merge(backBlockToPlace.asItem(), blocksPerChar, Integer::sum);
-                    }
-                }
-            }
-
-            Map<Item, Integer> missing = new LinkedHashMap<>();
-            if (totalBackplatesNeeded > 0) {
-                int count = countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get());
-                if (count < totalBackplatesNeeded) {
-                    missing.put(com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), totalBackplatesNeeded - count);
-                }
-            }
-            for (Map.Entry<Item, Integer> req : totalLettersNeeded.entrySet()) {
-                int count = countItemInInventory(player, req.getKey());
-                if (count < req.getValue()) {
-                    missing.put(req.getKey(), req.getValue() - count);
-                }
-            }
-
+            Map<Item, Integer> materials = getLetterMaterialCosts(frontCodePoints, backCodePoints, isVertical, size, withBackplate);
+            Map<Item, Integer> missing = getMissingMaterials(player, materials);
             if (!missing.isEmpty()) {
                 sendMissingMaterialsMessage(player, missing);
                 return InteractionResult.FAIL;
@@ -720,7 +674,44 @@ public class SignBlueprintItem extends Item {
         return pos.offset(rightX * distance, 0, rightZ * distance);
     }
 
-    private int countItemInInventory(Player player, Item item) {
+    public static Map<Item, Integer> getLetterMaterialCosts(List<Integer> front, List<Integer> back,
+                                                            boolean vertical, int size, boolean withBackplate) {
+        Map<Item, Integer> materials = new LinkedHashMap<>();
+        int perGlyph = size == 3 ? 9 : size == 2 ? 4 : 1;
+        for (int i = 0; i < front.size(); i++) {
+            Block block = front.get(i) == ' ' ? null : getBlockForChar(front.get(i));
+            if (block == null) continue;
+            if (withBackplate) materials.merge(com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), perGlyph, Integer::sum);
+            materials.merge(block.asItem(), perGlyph, Integer::sum);
+            int backIndex = vertical ? i : front.size() - 1 - i;
+            if (withBackplate && backIndex < back.size() && back.get(backIndex) != ' ') {
+                Block rear = getBlockForChar(back.get(backIndex));
+                if (rear != null) materials.merge(rear.asItem(), perGlyph, Integer::sum);
+            }
+        }
+        return materials;
+    }
+
+    public static void addGridMaterialCosts(Map<Item, Integer> materials, Map<Integer, String> cells,
+                                            boolean needsBackplate, boolean wall) {
+        if (needsBackplate) materials.merge(com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), 1, Integer::sum);
+        for (Map.Entry<Integer, String> cell : cells.entrySet()) {
+            if (wall && cell.getKey() >= 10000) continue;
+            Block block = BuiltInRegistries.BLOCK.getValue(ResourceLocation.fromNamespaceAndPath("signbuilder", cell.getValue()));
+            if (block != Blocks.AIR) materials.merge(block.asItem(), 1, Integer::sum);
+        }
+    }
+
+    private static Map<Item, Integer> getMissingMaterials(Player player, Map<Item, Integer> materials) {
+        Map<Item, Integer> missing = new LinkedHashMap<>();
+        for (Map.Entry<Item, Integer> entry : materials.entrySet()) {
+            int count = countItemInInventory(player, entry.getKey());
+            if (count < entry.getValue()) missing.put(entry.getKey(), entry.getValue() - count);
+        }
+        return missing;
+    }
+
+    public static int countItemInInventory(Player player, Item item) {
         int count = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
@@ -1248,53 +1239,21 @@ public class SignBlueprintItem extends Item {
         }
 
         if (!player.isCreative()) {
-            int backplatesNeeded = 0;
-            Map<Item, Integer> lettersNeeded = new HashMap<>();
-
+            Map<Item, Integer> materials = new LinkedHashMap<>();
             for (int b : validBlockIndices) {
                 BlockPos bPos = targetPositions.get(b);
-                BlockState bState = level.getBlockState(bPos);
-                boolean bStamp = isStampableTarget(level, bPos, bState);
-                if (!bStamp && withBackplate) {
-                    backplatesNeeded++;
-                }
-
-                for (Map.Entry<Integer, String> cellEntry : blocksCells.get(b).entrySet()) {
-                    boolean cellIsBack = (cellEntry.getKey() >= 10000);
-                    if (wall && cellIsBack) continue;
-                    String charPath = cellEntry.getValue();
-                    Block block = BuiltInRegistries.BLOCK.getValue(ResourceLocation.fromNamespaceAndPath("signbuilder", charPath));
-                    if (block != Blocks.AIR) {
-                        lettersNeeded.merge(block.asItem(), 1, Integer::sum);
-                    }
-                }
+                boolean addPlate = withBackplate && !isStampableTarget(level, bPos, level.getBlockState(bPos));
+                addGridMaterialCosts(materials, blocksCells.get(b), addPlate, wall);
             }
 
-            Map<Item, Integer> missing = new LinkedHashMap<>();
-            if (backplatesNeeded > 0) {
-                int count = countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get());
-                if (count < backplatesNeeded) {
-                    missing.put(com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), backplatesNeeded - count);
-                }
-            }
-
-            for (Map.Entry<Item, Integer> req : lettersNeeded.entrySet()) {
-                int count = countItemInInventory(player, req.getKey());
-                if (count < req.getValue()) {
-                    missing.put(req.getKey(), req.getValue() - count);
-                }
-            }
-
+            Map<Item, Integer> missing = getMissingMaterials(player, materials);
             if (!missing.isEmpty()) {
                 sendMissingMaterialsMessage(player, missing);
                 return InteractionResult.FAIL;
             }
 
-            if (backplatesNeeded > 0) {
-                consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), backplatesNeeded);
-            }
-            for (Map.Entry<Item, Integer> req : lettersNeeded.entrySet()) {
-                consumeItemFromInventory(player, req.getKey(), req.getValue());
+            for (Map.Entry<Item, Integer> entry : materials.entrySet()) {
+                consumeItemFromInventory(player, entry.getKey(), entry.getValue());
             }
         }
 
@@ -1407,6 +1366,8 @@ public class SignBlueprintItem extends Item {
             case '♪' -> "symbol_note"; case '♫' -> "symbol_note_double"; case '☠' -> "symbol_skull";
             case 0x1F5DD -> "symbol_key";
             case 0x1F512 -> "symbol_lock";
+            case 0x1F374 -> "symbol_cutlery";
+            case 0x267F -> "symbol_accessibility";
             case 0x1F3C6 -> "symbol_trophy";
             case '⚡' -> "symbol_lightning";
             case '♥' -> "symbol_heart"; case '€' -> "symbol_euro"; case '$' -> "symbol_dollar"; case '£' -> "symbol_pound";
@@ -1494,6 +1455,8 @@ public class SignBlueprintItem extends Item {
         PATH_TO_DISPLAY.put("arrow_right_down", "↘");
         PATH_TO_DISPLAY.put("symbol_key", "🗝");
         PATH_TO_DISPLAY.put("symbol_lock", "🔒");
+        PATH_TO_DISPLAY.put("symbol_cutlery", "🍴");
+        PATH_TO_DISPLAY.put("symbol_accessibility", "♿");
         PATH_TO_DISPLAY.put("symbol_trophy", "🏆");
     }
 

@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.boran.signbuilder.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SignBreakParticlesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

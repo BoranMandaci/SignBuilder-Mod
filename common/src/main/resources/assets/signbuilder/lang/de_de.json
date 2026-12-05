@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "Impulsdauer (Sekunden)",
+  "gui.signbuilder.wrench.pulse.auto": "Standard",
+  "gui.signbuilder.wrench.pulse.help": "0,05–60 Sekunden. Leer lassen für die Standarddauer (1 s oder 1,5 s bei Holz).",
+  "gui.signbuilder.blueprint.materials": "Benötigte Materialien",
   "gui.signbuilder.lcd.gallery_filter.search": "Animation suchen",
   "gui.signbuilder.lcd.gallery_filter.clear": "Suche leeren",
   "gui.signbuilder.lcd.gallery_filter.favorites": "Favoriten",
@@ -497,6 +501,8 @@
   "block.signbuilder.symbol_tilde": "Tilde (~)",
   "block.signbuilder.symbol_key": "Schlüsselsymbol",
   "block.signbuilder.symbol_lock": "Schlosssymbol",
+  "block.signbuilder.symbol_cutlery": "Bestecksymbol",
+  "block.signbuilder.symbol_accessibility": "Barrierefreiheitssymbol",
   "block.signbuilder.symbol_trophy": "Trophäensymbol",
   "block.signbuilder.symbol_lightning": "Blitzsymbol",
   "block.signbuilder.symbol_bitcoin": "Bitcoin-Symbol",

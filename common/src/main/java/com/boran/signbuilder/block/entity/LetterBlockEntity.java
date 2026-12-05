@@ -81,6 +81,8 @@ public class LetterBlockEntity extends BlockEntity {
     private boolean customLightLookOnly = true;
 
     private int buttonMode = 0;
+    private int buttonPulseTicks;
+    public static final int MAX_BUTTON_PULSE_TICKS = 1200;
     private boolean syncWord = false;
     private boolean isPressed = false;
     private int pressTicks = 0;
@@ -370,6 +372,18 @@ public class LetterBlockEntity extends BlockEntity {
         sync();
     }
 
+    public int getButtonPulseTicks() { return buttonPulseTicks; }
+
+    public int getEffectiveButtonPulseTicks() {
+        return buttonPulseTicks == 0 ? (isWoodMaterial() ? 30 : 20) : buttonPulseTicks;
+    }
+
+    public void setButtonPulseTicks(int ticks) {
+        buttonPulseTicks = Math.clamp(ticks, 0, MAX_BUTTON_PULSE_TICKS);
+        setChanged();
+        sync();
+    }
+
     public int getButtonMode() { return this.buttonMode; }
     public void setButtonMode(int mode) {
         if (this.buttonMode == 4 && mode != 4 && this.isPressed) {
@@ -423,8 +437,7 @@ public class LetterBlockEntity extends BlockEntity {
 
         if (this.buttonMode == 1) {
             if (this.isPressed) return;
-            int duration = isWoodMaterial() ? 30 : 20;
-            applyPressedState(true, duration);
+            applyPressedState(true, getEffectiveButtonPulseTicks());
             playPressSound(true);
         } else if (this.buttonMode == 2) {
             boolean nextState = !this.isPressed;
@@ -701,6 +714,7 @@ public class LetterBlockEntity extends BlockEntity {
         }
 
         if (this.buttonMode != 0) tag.putInt("ButtonMode", this.buttonMode);
+        if (buttonPulseTicks > 0) tag.putInt("ButtonPulseTicks", buttonPulseTicks);
         if (this.syncWord) tag.putBoolean("SyncWord", this.syncWord);
         if (this.isPressed) tag.putBoolean("IsPressed", this.isPressed);
         if (this.pressTicks > 0) tag.putInt("PressTicks", this.pressTicks);
@@ -786,6 +800,7 @@ public class LetterBlockEntity extends BlockEntity {
         }
 
         this.buttonMode = tag.getInt("ButtonMode");
+        buttonPulseTicks = Math.clamp(tag.getInt("ButtonPulseTicks"), 0, MAX_BUTTON_PULSE_TICKS);
         this.syncWord = tag.getBoolean("SyncWord");
         this.isPressed = tag.getBoolean("IsPressed");
         this.pressTicks = tag.getInt("PressTicks");
@@ -839,6 +854,7 @@ public class LetterBlockEntity extends BlockEntity {
                 || this.hasBackplate
                 || !this.backGlyph.isEmpty()
                 || (this.buttonMode != 0)
+                || (buttonPulseTicks > 0)
                 || this.syncWord
                 || !this.pinCode.isEmpty()
                 || isDiagonalFacing(state);
@@ -889,6 +905,7 @@ public class LetterBlockEntity extends BlockEntity {
         }
 
         if (this.buttonMode != 0) beTag.putInt("ButtonMode", this.buttonMode);
+        if (buttonPulseTicks > 0) beTag.putInt("ButtonPulseTicks", buttonPulseTicks);
         if (this.syncWord) beTag.putBoolean("SyncWord", this.syncWord);
         if (!this.pinCode.isEmpty()) beTag.putString("PinCode", this.pinCode);
 

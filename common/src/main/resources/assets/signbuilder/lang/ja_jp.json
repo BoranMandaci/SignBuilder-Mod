@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "パルスの長さ（秒）",
+  "gui.signbuilder.wrench.pulse.auto": "既定",
+  "gui.signbuilder.wrench.pulse.help": "0.05～60秒。空欄にすると素材の既定値を使用します（通常は1秒、木材は1.5秒）。",
+  "gui.signbuilder.blueprint.materials": "必要な材料",
   "gui.signbuilder.lcd.gallery_filter.search": "アニメーションを検索",
   "gui.signbuilder.lcd.gallery_filter.clear": "検索をクリア",
   "gui.signbuilder.lcd.gallery_filter.favorites": "お気に入り",
@@ -497,6 +501,8 @@
   "block.signbuilder.symbol_tilde": "チルダ記号 (~)",
   "block.signbuilder.symbol_key": "鍵記号",
   "block.signbuilder.symbol_lock": "錠前記号",
+  "block.signbuilder.symbol_cutlery": "カトラリーの記号",
+  "block.signbuilder.symbol_accessibility": "車椅子の記号",
   "block.signbuilder.symbol_trophy": "トロフィー記号",
   "block.signbuilder.symbol_lightning": "雷記号",
   "block.signbuilder.symbol_bitcoin": "ビットコイン記号",

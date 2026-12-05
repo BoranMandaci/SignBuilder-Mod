@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "Darbe süresi (saniye)",
+  "gui.signbuilder.wrench.pulse.auto": "Varsayılan",
+  "gui.signbuilder.wrench.pulse.help": "0,05–60 saniye. Malzemenin varsayılan süresi için boş bırak (1 sn, ahşapta 1,5 sn).",
+  "gui.signbuilder.blueprint.materials": "Gerekli malzemeler",
   "gui.signbuilder.lcd.gallery_filter.search": "Animasyon ara",
   "gui.signbuilder.lcd.gallery_filter.clear": "Aramayı temizle",
   "gui.signbuilder.lcd.gallery_filter.favorites": "Favoriler",
@@ -498,6 +502,8 @@
   "block.signbuilder.symbol_tilde": "Tilde (~) Sembolü",
   "block.signbuilder.symbol_key": "Anahtar Sembolü",
   "block.signbuilder.symbol_lock": "Kilit Sembolü",
+  "block.signbuilder.symbol_cutlery": "Çatal Bıçak Sembolü",
+  "block.signbuilder.symbol_accessibility": "Erişilebilirlik Sembolü",
   "block.signbuilder.symbol_trophy": "Kupa Sembolü",
   "block.signbuilder.symbol_lightning": "Şimşek Sembolü",
   "block.signbuilder.symbol_bitcoin": "Bitcoin Sembolü",

@@ -1,5 +1,6 @@
 package com.boran.signbuilder.network;
 
+import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -25,6 +26,7 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
     private final boolean detectsMonsters;
     private final boolean detectsAnimals;
     private final int buttonMode;
+    private final int buttonPulseTicks;
     private final boolean syncWord;
     private final int activeTab;
     private final String pinCode;
@@ -40,7 +42,8 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
     private final boolean customLightLowPower;
     private final boolean customLightLookOnly;
 
-    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
+    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly, int buttonPulseTicks) {
+        this.buttonPulseTicks = Math.clamp(buttonPulseTicks, 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS);
         this.mode = mode;
         this.detectsMonsters = detectsMonsters;
         this.detectsAnimals = detectsAnimals;
@@ -59,6 +62,10 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
         this.customLightPlayers = customLightPlayers;
         this.customLightLowPower = customLightLowPower;
         this.customLightLookOnly = customLightLookOnly;
+    }
+
+    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
+        this(mode, detectsMonsters, detectsAnimals, buttonMode, syncWord, activeTab, pinCode, startPinRecording, customLightOnTicks, customLightOffTicks, customLightType, customLightRange, customLightOffRange, customLightCloseDelayTicks, customLightNightOnly, customLightPlayers, customLightLowPower, customLightLookOnly, 0);
     }
 
     public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
@@ -104,6 +111,7 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
         this.customLightPlayers = buf.readBoolean();
         this.customLightLowPower = buf.readBoolean();
         this.customLightLookOnly = buf.readBoolean();
+        this.buttonPulseTicks = buf.isReadable() ? Math.clamp(buf.readVarInt(), 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS) : 0;
     }
 
     public void toBytes(RegistryFriendlyByteBuf buf) {
@@ -125,6 +133,7 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
         buf.writeBoolean(customLightPlayers);
         buf.writeBoolean(customLightLowPower);
         buf.writeBoolean(customLightLookOnly);
+        if (buttonPulseTicks > 0) buf.writeVarInt(buttonPulseTicks);
     }
 
     public void handle(NetworkManager.PacketContext context) {
@@ -138,6 +147,7 @@ public class WrenchModeC2SPacket implements CustomPacketPayload {
                     t.putBoolean("DetectsMonsters", detectsMonsters);
                     t.putBoolean("DetectsAnimals", detectsAnimals);
                     t.putInt("ButtonMode", buttonMode);
+                    t.putInt("ButtonPulseTicks", buttonPulseTicks);
                     t.putBoolean("SyncWord", syncWord);
                     t.putInt("ActiveTab", activeTab);
                     t.putString("PinCode", pinCode);

@@ -15,6 +15,9 @@
   "accessWidener": "signbuilder.accesswidener",
   "icon": "assets/signbuilder/icon.png",
   "environment": "*",
+  "mixins": [
+    "signbuilder.client.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "com.boran.signbuilder.fabric.SignBuilderFabric"

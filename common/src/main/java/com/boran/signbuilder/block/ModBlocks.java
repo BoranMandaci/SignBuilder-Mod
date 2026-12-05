@@ -102,15 +102,21 @@ public class ModBlocks {
     }
 
     private static RegistrySupplier<Block> createLetterBlock(String name) {
+        return createBoundedGlyphBlock(name, 0, 14, 3, 13);
+    }
+
+    // Bounds in the unrotated floor model. Its wall model shares the outline and sits one pixel higher.
+    private static RegistrySupplier<Block> createBoundedGlyphBlock(String name, double bottom, double top,
+                                                                   double left, double right) {
         return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
-            private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 0.0, 3.0, 11.0, 14.0, 13.0);
-            private static final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(5.0, 0.0, 3.0, 8.0, 14.0, 13.0);
-            private static final VoxelShape SHAPE_FLOOR_EAST  = Block.box(3.0, 0.0, 8.0, 13.0, 14.0, 11.0);
-            private static final VoxelShape SHAPE_FLOOR_WEST  = Block.box(3.0, 0.0, 5.0, 13.0, 14.0, 8.0);
-            private static final VoxelShape SHAPE_WALL_NORTH  = Block.box(3.0, 1.0, 13.0, 13.0, 15.0, 16.0);
-            private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(3.0, 1.0, 0.0, 13.0, 15.0, 3.0);
-            private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 3.0, 3.0, 15.0, 13.0);
-            private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 3.0, 16.0, 15.0, 13.0);
+            private final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8, bottom, left, 11, top, right);
+            private final VoxelShape SHAPE_FLOOR_EAST = Block.box(16 - right, bottom, 8, 16 - left, top, 11);
+            private final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(5, bottom, 16 - right, 8, top, 16 - left);
+            private final VoxelShape SHAPE_FLOOR_WEST = Block.box(left, bottom, 5, right, top, 8);
+            private final VoxelShape SHAPE_WALL_NORTH = Block.box(16 - right, bottom + 1, 13, 16 - left, top + 1, 16);
+            private final VoxelShape SHAPE_WALL_EAST = Block.box(0, bottom + 1, 16 - right, 3, top + 1, 16 - left);
+            private final VoxelShape SHAPE_WALL_SOUTH = Block.box(left, bottom + 1, 0, right, top + 1, 3);
+            private final VoxelShape SHAPE_WALL_WEST = Block.box(13, bottom + 1, left, 16, top + 1, right);
             { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
             @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
             @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
@@ -255,54 +261,6 @@ public class ModBlocks {
             private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(3.0, 1.0, 0.0, 15.0, 15.0, 3.0);
             private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 1.0, 3.0, 15.0, 13.0);
             private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 3.0, 16.0, 15.0, 15.0);
-            { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
-            @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
-            @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
-            @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-                net.minecraft.world.level.block.state.properties.AttachFace face = state.getValue(BlockStateProperties.ATTACH_FACE);
-                Direction direction = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-                VoxelShape baseShape = (face == net.minecraft.world.level.block.state.properties.AttachFace.WALL)
-                        ? switch (direction) { case EAST -> SHAPE_WALL_EAST; case WEST -> SHAPE_WALL_WEST; case SOUTH -> SHAPE_WALL_SOUTH; default -> SHAPE_WALL_NORTH; }
-                        : switch (direction) { case EAST -> SHAPE_FLOOR_EAST; case WEST -> SHAPE_FLOOR_WEST; case SOUTH -> SHAPE_FLOOR_SOUTH; default -> SHAPE_FLOOR_NORTH; };
-                return LetterBlock.calculateHitbox(state, level, pos, baseShape);
-            }
-        });
-    }
-
-    private static RegistrySupplier<Block> createVerticalArrowBlock(String name) {
-        return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
-            private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 0.0, 4.5, 11.0, 14.0, 11.5);
-            private static final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(5.0, 0.0, 4.5, 8.0, 14.0, 11.5);
-            private static final VoxelShape SHAPE_FLOOR_EAST  = Block.box(4.5, 0.0, 8.0, 11.5, 14.0, 11.0);
-            private static final VoxelShape SHAPE_FLOOR_WEST  = Block.box(4.5, 0.0, 5.0, 11.5, 14.0, 8.0);
-            private static final VoxelShape SHAPE_WALL_NORTH  = Block.box(4.5, 1.0, 13.0, 11.5, 15.0, 16.0);
-            private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(4.5, 1.0, 0.0, 11.5, 15.0, 3.0);
-            private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 4.5, 3.0, 15.0, 11.5);
-            private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 4.5, 16.0, 15.0, 11.5);
-            { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
-            @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
-            @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
-            @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-                net.minecraft.world.level.block.state.properties.AttachFace face = state.getValue(BlockStateProperties.ATTACH_FACE);
-                Direction direction = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-                VoxelShape baseShape = (face == net.minecraft.world.level.block.state.properties.AttachFace.WALL)
-                        ? switch (direction) { case EAST -> SHAPE_WALL_EAST; case WEST -> SHAPE_WALL_WEST; case SOUTH -> SHAPE_WALL_SOUTH; default -> SHAPE_WALL_NORTH; }
-                        : switch (direction) { case EAST -> SHAPE_FLOOR_EAST; case WEST -> SHAPE_FLOOR_WEST; case SOUTH -> SHAPE_FLOOR_SOUTH; default -> SHAPE_FLOOR_NORTH; };
-                return LetterBlock.calculateHitbox(state, level, pos, baseShape);
-            }
-        });
-    }
-
-    private static RegistrySupplier<Block> createOQBlock(String name) {
-        return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
-            private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 0.0, 1.0, 11.0, 14.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(5.0, 0.0, 1.0, 8.0, 14.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_EAST  = Block.box(1.0, 0.0, 8.0, 15.0, 14.0, 11.0);
-            private static final VoxelShape SHAPE_FLOOR_WEST  = Block.box(1.0, 0.0, 5.0, 15.0, 14.0, 8.0);
-            private static final VoxelShape SHAPE_WALL_NORTH  = Block.box(1.0, 1.0, 13.0, 15.0, 17.0, 16.0);
-            private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(1.0, 1.0, 0.0, 15.0, 17.0, 3.0);
-            private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 1.0, 3.0, 17.0, 15.0);
-            private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 1.0, 16.0, 17.0, 15.0);
             { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
             @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
             @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
@@ -533,30 +491,6 @@ public class ModBlocks {
         });
     }
 
-    private static RegistrySupplier<Block> createHorizontalArrowBlock(String name) {
-        return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
-            private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 3.0, 1.0, 11.5, 10.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(4.5, 3.0, 1.0, 8.0, 10.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_EAST  = Block.box(1.0, 3.0, 8.0, 15.0, 10.0, 11.5);
-            private static final VoxelShape SHAPE_FLOOR_WEST  = Block.box(1.0, 3.0, 4.5, 15.0, 10.0, 8.0);
-            private static final VoxelShape SHAPE_WALL_NORTH  = Block.box(1.0, 4.0, 13.0, 15.0, 11.0, 16.0);
-            private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(1.0, 4.0, 0.0, 15.0, 11.0, 3.0);
-            private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 4.0, 1.0, 3.0, 11.0, 15.0);
-            private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 4.0, 1.0, 16.0, 11.0, 15.0);
-            { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
-            @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
-            @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
-            @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-                net.minecraft.world.level.block.state.properties.AttachFace face = state.getValue(BlockStateProperties.ATTACH_FACE);
-                Direction direction = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-                VoxelShape baseShape = (face == net.minecraft.world.level.block.state.properties.AttachFace.WALL)
-                        ? switch (direction) { case EAST -> SHAPE_WALL_EAST; case WEST -> SHAPE_WALL_WEST; case SOUTH -> SHAPE_WALL_SOUTH; default -> SHAPE_WALL_NORTH; }
-                        : switch (direction) { case EAST -> SHAPE_FLOOR_EAST; case WEST -> SHAPE_FLOOR_WEST; case SOUTH -> SHAPE_FLOOR_SOUTH; default -> SHAPE_FLOOR_NORTH; };
-                return LetterBlock.calculateHitbox(state, level, pos, baseShape);
-            }
-        });
-    }
-
     private static RegistrySupplier<Block> createPlusBlock(String name) {
         return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
             private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 0.0, 1.0, 11.0, 14.0, 15.0);
@@ -567,30 +501,6 @@ public class ModBlocks {
             private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(1.0, 1.0, 0.0, 15.0, 15.0, 3.0);
             private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 1.0, 3.0, 15.0, 15.0);
             private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 1.0, 16.0, 15.0, 15.0);
-            { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
-            @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
-            @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
-            @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-                net.minecraft.world.level.block.state.properties.AttachFace face = state.getValue(BlockStateProperties.ATTACH_FACE);
-                Direction direction = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-                VoxelShape baseShape = (face == net.minecraft.world.level.block.state.properties.AttachFace.WALL)
-                        ? switch (direction) { case EAST -> SHAPE_WALL_EAST; case WEST -> SHAPE_WALL_WEST; case SOUTH -> SHAPE_WALL_SOUTH; default -> SHAPE_WALL_NORTH; }
-                        : switch (direction) { case EAST -> SHAPE_FLOOR_EAST; case WEST -> SHAPE_FLOOR_WEST; case SOUTH -> SHAPE_FLOOR_SOUTH; default -> SHAPE_FLOOR_NORTH; };
-                return LetterBlock.calculateHitbox(state, level, pos, baseShape);
-            }
-        });
-    }
-
-    private static RegistrySupplier<Block> createDiagonalArrowBlock(String name) {
-        return registerLetterBlock(name, () -> new LetterBlock(createLetterProperties()) {
-            private static final VoxelShape SHAPE_FLOOR_NORTH = Block.box(8.0, 0.0, 1.0, 11.0, 14.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_SOUTH = Block.box(5.0, 0.0, 1.0, 8.0, 14.0, 15.0);
-            private static final VoxelShape SHAPE_FLOOR_EAST  = Block.box(1.0, 0.0, 8.0, 15.0, 14.0, 11.0);
-            private static final VoxelShape SHAPE_FLOOR_WEST  = Block.box(1.0, 0.0, 5.0, 15.0, 14.0, 8.0);
-            private static final VoxelShape SHAPE_WALL_NORTH  = Block.box(1.0, 1.0, 13.0, 15.0, 16.0, 16.0);
-            private static final VoxelShape SHAPE_WALL_SOUTH  = Block.box(1.0, 1.0, 0.0, 15.0, 16.0, 3.0);
-            private static final VoxelShape SHAPE_WALL_EAST   = Block.box(0.0, 1.0, 1.0, 3.0, 16.0, 15.0);
-            private static final VoxelShape SHAPE_WALL_WEST   = Block.box(13.0, 1.0, 1.0, 16.0, 16.0, 15.0);
             { this.registerDefaultState(this.stateDefinition.any().setValue(LetterBlock.MATERIAL, SignMaterial.DEFAULT).setValue(LetterBlock.LIGHT_MODE, 0)); }
             @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.ATTACH_FACE, LetterBlock.MATERIAL, LetterBlock.LIGHT_MODE); }
             @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return getStandardPlacementState(context, this.defaultBlockState()); }
@@ -1361,14 +1271,14 @@ public class ModBlocks {
     public static final RegistrySupplier<Block> LETTER_L = createLetterBlock("letter_l");
     public static final RegistrySupplier<Block> LETTER_M = createMBlock("letter_m");
     public static final RegistrySupplier<Block> LETTER_N = createLetterBlock("letter_n");
-    public static final RegistrySupplier<Block> LETTER_O = createOQBlock("letter_o");
+    public static final RegistrySupplier<Block> LETTER_O = createBoundedGlyphBlock("letter_o", 0, 14, 1, 15);
     public static final RegistrySupplier<Block> LETTER_P = createLetterBlock("letter_p");
-    public static final RegistrySupplier<Block> LETTER_Q = createOQBlock("letter_q");
+    public static final RegistrySupplier<Block> LETTER_Q = createBoundedGlyphBlock("letter_q", 0, 14, 1, 15);
     public static final RegistrySupplier<Block> LETTER_R = createLetterBlock("letter_r");
     public static final RegistrySupplier<Block> LETTER_S = createLetterBlock("letter_s");
     public static final RegistrySupplier<Block> LETTER_T = createLetterBlock("letter_t");
     public static final RegistrySupplier<Block> LETTER_U = createLetterBlock("letter_u");
-    public static final RegistrySupplier<Block> LETTER_V = createLetterBlock("letter_v");
+    public static final RegistrySupplier<Block> LETTER_V = createBoundedGlyphBlock("letter_v", 0, 14, 2, 14);
     public static final RegistrySupplier<Block> LETTER_W = createWBlock("letter_w");
     public static final RegistrySupplier<Block> LETTER_X = createLetterBlock("letter_x");
     public static final RegistrySupplier<Block> LETTER_Y = createYBlock("letter_y");
@@ -1436,10 +1346,10 @@ public class ModBlocks {
     public static final RegistrySupplier<Block> NUMBER_8 = createLetterBlock("number_8");
     public static final RegistrySupplier<Block> NUMBER_9 = createLetterBlock("number_9");
 
-    public static final RegistrySupplier<Block> ARROW_UP = createVerticalArrowBlock("arrow_up");
-    public static final RegistrySupplier<Block> ARROW_DOWN = createVerticalArrowBlock("arrow_down");
-    public static final RegistrySupplier<Block> ARROW_LEFT = createHorizontalArrowBlock("arrow_left");
-    public static final RegistrySupplier<Block> ARROW_RIGHT = createHorizontalArrowBlock("arrow_right");
+    public static final RegistrySupplier<Block> ARROW_UP = createBoundedGlyphBlock("arrow_up", 0, 14, 2, 14);
+    public static final RegistrySupplier<Block> ARROW_DOWN = createBoundedGlyphBlock("arrow_down", 0, 14, 2, 14);
+    public static final RegistrySupplier<Block> ARROW_LEFT = createBoundedGlyphBlock("arrow_left", 0, 12, 1, 15);
+    public static final RegistrySupplier<Block> ARROW_RIGHT = createBoundedGlyphBlock("arrow_right", 0, 12, 1, 15);
 
     public static final RegistrySupplier<Block> SYMBOL_PLUS = createPlusBlock("symbol_plus");
     public static final RegistrySupplier<Block> SYMBOL_MINUS = createMinusBlock("symbol_minus");
@@ -1450,10 +1360,10 @@ public class ModBlocks {
     public static final RegistrySupplier<Block> SYMBOL_SLASH = createSlashBlock("symbol_slash");
     public static final RegistrySupplier<Block> SYMBOL_COMMA = createCommaBlock("symbol_comma");
 
-    public static final RegistrySupplier<Block> ARROW_LEFT_UP = createDiagonalArrowBlock("arrow_left_up");
-    public static final RegistrySupplier<Block> ARROW_RIGHT_UP = createDiagonalArrowBlock("arrow_right_up");
-    public static final RegistrySupplier<Block> ARROW_LEFT_DOWN = createDiagonalArrowBlock("arrow_left_down");
-    public static final RegistrySupplier<Block> ARROW_RIGHT_DOWN = createDiagonalArrowBlock("arrow_right_down");
+    public static final RegistrySupplier<Block> ARROW_LEFT_UP = createBoundedGlyphBlock("arrow_left_up", 0, 14, 1, 15);
+    public static final RegistrySupplier<Block> ARROW_RIGHT_UP = createBoundedGlyphBlock("arrow_right_up", 0, 14, 1, 15);
+    public static final RegistrySupplier<Block> ARROW_LEFT_DOWN = createBoundedGlyphBlock("arrow_left_down", 0, 14, 1, 15);
+    public static final RegistrySupplier<Block> ARROW_RIGHT_DOWN = createBoundedGlyphBlock("arrow_right_down", 0, 14, 1, 15);
 
     public static final RegistrySupplier<Block> SYMBOL_BRACKET_LEFT = createLeftSquareBracketBlock("symbol_bracket_left");
     public static final RegistrySupplier<Block> SYMBOL_BRACKET_RIGHT = createRightSquareBracketBlock("symbol_bracket_right");
@@ -1525,6 +1435,8 @@ public class ModBlocks {
     public static final RegistrySupplier<Block> SYMBOL_LIGHTNING = createLightningBlock("symbol_lightning");
     public static final RegistrySupplier<Block> SYMBOL_LOCK = createLetterBlock("symbol_lock");
     public static final RegistrySupplier<Block> SYMBOL_TILDE = createTildeBlock("symbol_tilde");
+    public static final RegistrySupplier<Block> SYMBOL_CUTLERY = createBoundedGlyphBlock("symbol_cutlery", 0, 14, 2, 14);
+    public static final RegistrySupplier<Block> SYMBOL_ACCESSIBILITY = createBoundedGlyphBlock("symbol_accessibility", 0, 14, 1, 15);
     public static final RegistrySupplier<Block> SYMBOL_TROPHY = createTrophyBlock("symbol_trophy");
 
     public static final RegistrySupplier<Block> BACKPLATE = BLOCKS.register("backplate",

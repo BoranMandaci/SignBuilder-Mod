@@ -102,10 +102,12 @@
     "signbuilder:symbol_lightning",
     "signbuilder:symbol_lock",
     "signbuilder:symbol_tilde",
+    "signbuilder:symbol_cutlery",
+    "signbuilder:symbol_accessibility",
     "signbuilder:symbol_trophy",
     "signbuilder:sign_press",
     "signbuilder:backplate",
     "signbuilder:grid_sign",
     "signbuilder:lcd_screen"
   ]
-}
+}

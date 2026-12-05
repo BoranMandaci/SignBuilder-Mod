@@ -293,6 +293,13 @@ public class BlueprintScreen extends Screen {
             this.addRenderableWidget(sb);
         }
 
+        for (String id : List.of("symbol_cutlery", "symbol_accessibility")) {
+            String glyph = SignBlueprintItem.getDisplayCharForBlockPath(id);
+            SymbolButton button = new SymbolButton(0, 0, 1, 1, glyph, "block.signbuilder." + id);
+            this.symbolButtons.add(button);
+            this.addRenderableWidget(button);
+        }
+
         int settingsY = this.panelY + scaledY(184);
         int footerY = this.panelY + scaledY(218);
         int buttonGap = 4;

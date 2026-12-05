@@ -13,6 +13,9 @@ architectury {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+    mixin {
+        useLegacyMixinAp = false
+    }
 }
 
 configurations {

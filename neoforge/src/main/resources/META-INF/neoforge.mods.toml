@@ -31,3 +31,6 @@ type = "required"
 versionRange = "[15.0,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[mixins]]
+config = "signbuilder.client.mixins.json"

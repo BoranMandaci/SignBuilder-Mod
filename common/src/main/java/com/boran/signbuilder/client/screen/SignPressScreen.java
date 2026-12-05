@@ -45,6 +45,7 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
             "symbol_asterisk", "symbol_checkmark", "symbol_infinity",
             "symbol_circle", "symbol_diamond", "symbol_note", "symbol_note_double",
             "symbol_skull", "symbol_key", "symbol_lock", "symbol_trophy", "symbol_lightning",
+            "symbol_cutlery", "symbol_accessibility",
             "symbol_dollar", "symbol_euro", "symbol_pound", "symbol_yen", "symbol_tl",
             "symbol_bitcoin"
     );

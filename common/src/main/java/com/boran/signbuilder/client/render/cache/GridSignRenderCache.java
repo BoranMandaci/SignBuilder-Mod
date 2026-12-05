@@ -353,13 +353,12 @@ public class GridSignRenderCache {
                 backTransY = 0f;
                 backTransZ = (float) bOffsets[1];
             } else {
-                float shift = 1.0f;
-                float clearance = hasBackplate ? (1.05f / 16.0f) : 0f;
+                float shift = 1 + (hasBackplate ? (float) LetterBlock.REAR_WALL_GLYPH_CLEARANCE : 0.0f);
                 switch (effectiveFacing) {
-                    case NORTH -> backTransZ = -shift - clearance;
-                    case SOUTH -> backTransZ = shift + clearance;
-                    case WEST  -> backTransX = -shift - clearance;
-                    case EAST  -> backTransX = shift + clearance;
+                    case NORTH -> backTransZ = -shift;
+                    case SOUTH -> backTransZ = shift;
+                    case WEST  -> backTransX = -shift;
+                    case EAST  -> backTransX = shift;
                 }
             }
 

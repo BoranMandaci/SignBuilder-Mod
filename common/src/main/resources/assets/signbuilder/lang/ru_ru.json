@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "Длительность импульса (секунды)",
+  "gui.signbuilder.wrench.pulse.auto": "По умолчанию",
+  "gui.signbuilder.wrench.pulse.help": "0,05–60 секунд. Оставьте поле пустым для времени по материалу (1 с или 1,5 с для дерева).",
+  "gui.signbuilder.blueprint.materials": "Необходимые материалы",
   "gui.signbuilder.lcd.gallery_filter.search": "Поиск анимаций",
   "gui.signbuilder.lcd.gallery_filter.clear": "Очистить поиск",
   "gui.signbuilder.lcd.gallery_filter.favorites": "Избранное",
@@ -497,6 +501,8 @@
   "block.signbuilder.symbol_tilde": "Тильда (~)",
   "block.signbuilder.symbol_key": "Символ ключа",
   "block.signbuilder.symbol_lock": "Символ замка",
+  "block.signbuilder.symbol_cutlery": "Символ столовых приборов",
+  "block.signbuilder.symbol_accessibility": "Символ доступности",
   "block.signbuilder.symbol_trophy": "Символ трофея",
   "block.signbuilder.symbol_lightning": "Символ молнии",
   "block.signbuilder.symbol_bitcoin": "Символ биткоина",

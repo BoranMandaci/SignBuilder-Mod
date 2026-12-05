@@ -69,6 +69,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -223,7 +224,8 @@ public class GridSignBlock extends Block implements EntityBlock {
 
         if (level.getBlockEntity(pos) instanceof GridSignBlockEntity gridBe && gridBe.hasBackplate()) {
 
-            return BackplateBlock.calculateShape(face, facing, gridBe.getFacingRotation());
+            return Shapes.or(BackplateBlock.calculateShape(face, facing, gridBe.getFacingRotation()),
+                    LetterBlock.getGridBackGlyphShape(gridBe.getBackGlyph(), face, facing, gridBe.getFacingRotation()));
 
         }
 

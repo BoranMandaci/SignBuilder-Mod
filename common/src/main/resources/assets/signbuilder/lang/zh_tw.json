@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "脈衝時間（秒）",
+  "gui.signbuilder.wrench.pulse.auto": "預設",
+  "gui.signbuilder.wrench.pulse.help": "0.05–60 秒。留空以使用材質的預設時間（一般為 1 秒，木質為 1.5 秒）。",
+  "gui.signbuilder.blueprint.materials": "所需材料",
   "gui.signbuilder.lcd.gallery_filter.search": "搜尋動畫",
   "gui.signbuilder.lcd.gallery_filter.clear": "清除搜尋",
   "gui.signbuilder.lcd.gallery_filter.favorites": "收藏",
@@ -497,6 +501,8 @@
   "block.signbuilder.symbol_tilde": "波浪號 (~)",
   "block.signbuilder.symbol_key": "鑰匙符號",
   "block.signbuilder.symbol_lock": "鎖頭符號",
+  "block.signbuilder.symbol_cutlery": "刀叉符號",
+  "block.signbuilder.symbol_accessibility": "無障礙符號",
   "block.signbuilder.symbol_trophy": "獎盃符號",
   "block.signbuilder.symbol_lightning": "閃電符號",
   "block.signbuilder.symbol_bitcoin": "比特幣符號",

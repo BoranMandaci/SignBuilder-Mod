@@ -9,6 +9,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -30,7 +33,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -355,6 +361,8 @@ public class BlueprintPreviewRenderer {
         }
 
         bufferSource.endBatch(RenderType.translucent());
+        renderMaterials(poseStack, mc, player, camera, startPos, Math.max(1, size), bufferSource,
+                SignBlueprintItem.getLetterMaterialCosts(frontCodePoints, backCodePoints, isVertical, size, withBackplate));
     }
 
     private static BlockPos offsetRight(BlockPos pos, int rightX, int rightZ, int distance) {
@@ -814,5 +822,64 @@ public class BlueprintPreviewRenderer {
         }
 
         bufferSource.endBatch(RenderType.translucent());
+        Map<Item, Integer> materials = new LinkedHashMap<>();
+        for (int b = 0; b < numBlocks; b++) {
+            BlockPos target = isBannerMode && isVertical ? baseTargetPos.below(b) : offsetRight(baseTargetPos, stepX, stepZ, b);
+            boolean addPlate = withBackplate && !SignBlueprintItem.isStampableTarget(level, target, level.getBlockState(target));
+            SignBlueprintItem.addGridMaterialCosts(materials, blocksCells.get(b), addPlate, wall);
+        }
+        renderMaterials(poseStack, mc, player, camera, baseTargetPos, 1, bufferSource, materials);
     }
+    private record MaterialRow(String name, int available, int required) {}
+
+    private static void renderMaterials(PoseStack pose, Minecraft mc, Player player, Camera camera, BlockPos anchor,
+                                        int height, MultiBufferSource.BufferSource buffer, Map<Item, Integer> materials) {
+        if (materials.isEmpty()) return;
+        boolean creative = player.isCreative();
+        List<MaterialRow> rows = new ArrayList<>(materials.size());
+        for (Map.Entry<Item, Integer> entry : materials.entrySet()) {
+            Item item = entry.getKey();
+            rows.add(new MaterialRow(item.getDefaultInstance().getHoverName().getString(),
+                    creative ? entry.getValue() : SignBlueprintItem.countItemInInventory(player, item), entry.getValue()));
+        }
+        rows.sort(Comparator.comparing((MaterialRow row) -> row.available >= row.required));
+        int pageSize = 20;
+        int pageCount = (rows.size() + pageSize - 1) / pageSize;
+        int page = (int) ((net.minecraft.Util.getMillis() / 5000) % pageCount);
+        int first = page * pageSize;
+        int visible = Math.min(pageSize, rows.size() - first);
+        int columns = visible > 10 ? 2 : 1;
+        int perColumn = (visible + columns - 1) / columns;
+        int columnWidth = 112;
+        Font font = mc.font;
+        Vec3 position = camera.getPosition();
+        double distance = position.distanceTo(Vec3.atCenterOf(anchor));
+        float scale = (float) Math.min(columns == 1 ? 0.017 : 0.014, Math.max(0.005, distance * 0.006));
+        pose.pushPose();
+        pose.translate(anchor.getX() + 0.5 - position.x, anchor.getY() + height + 0.18 - position.y,
+                anchor.getZ() + 0.5 - position.z);
+        pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+        pose.translate(0.25, 0, 0);
+        pose.scale(scale, -scale, scale);
+        Matrix4f matrix = pose.last().pose();
+        Component title = Component.translatable("gui.signbuilder.blueprint.materials");
+        if (pageCount > 1) title = title.copy().append("  " + (page + 1) + "/" + pageCount);
+        int top = -perColumn * 11;
+        font.drawInBatch(title, 0, top - 12, 0xFFB9F4FD, true, matrix, buffer, Font.DisplayMode.SEE_THROUGH, 0xC0101824, 15728880);
+        for (int i = 0; i < visible; i++) {
+            MaterialRow row = rows.get(first + i);
+            int x = i / perColumn * (columnWidth + 10);
+            int y = top + i % perColumn * 11;
+            String count = creative ? "\u00D7" + row.required : row.available + "/" + row.required;
+            int countWidth = font.width(count);
+            String name = font.plainSubstrByWidth(row.name, columnWidth - countWidth - 8);
+            font.drawInBatch(name, x, y, 0xFFE4EEF6, true, matrix, buffer, Font.DisplayMode.SEE_THROUGH, 0xB8101824, 15728880);
+            int countColor = creative ? 0xFFBECBD7 : row.available >= row.required ? 0xFF7FEDA7 : 0xFFFF8C82;
+            font.drawInBatch(count, x + columnWidth - countWidth, y, countColor, true, matrix, buffer,
+                    Font.DisplayMode.SEE_THROUGH, 0xB8101824, 15728880);
+        }
+        pose.popPose();
+        buffer.endBatch();
+    }
+
 }

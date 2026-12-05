@@ -24,6 +24,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
@@ -68,6 +69,7 @@ public class LetterBlock extends Block implements EntityBlock {
     public static final VoxelShape BP_FLOOR_SOUTH = Block.box(4, 0, 0, 5, 16, 16);
     public static final VoxelShape BP_FLOOR_EAST  = Block.box(0, 0, 11, 16, 16, 12);
     public static final VoxelShape BP_FLOOR_WEST  = Block.box(0, 0, 4, 16, 16, 5);
+    public static final double REAR_WALL_GLYPH_CLEARANCE = 1.05 / 16.0;
 
     public LetterBlock(Properties properties) {
         super(properties);
@@ -187,6 +189,8 @@ public class LetterBlock extends Block implements EntityBlock {
             case "symbol_key" -> "🗝";
             case "symbol_lightning" -> "⚡";
             case "symbol_lock" -> "🔒";
+            case "symbol_cutlery" -> "🍴";
+            case "symbol_accessibility" -> "♿";
             case "symbol_trophy" -> "🏆";
             default -> {
                 if (path.startsWith("letter_")) {
@@ -416,9 +420,10 @@ public class LetterBlock extends Block implements EntityBlock {
                             : centerShapeAt(glyphShape, glyphTargetX, glyphTargetZ);
                     if (master.hasBackplate()) plateShape = centerShapeAt(plateShape, targetX, targetZ);
                 }
-                VoxelShape finalShape = master.hasBackplate() ? Shapes.or(glyphShape, plateShape) : glyphShape;
-                finalShape = sliceShape(finalShape, relativePos);
-                return finalShape;
+                VoxelShape finalShape = sliceShape(master.hasBackplate() ? Shapes.or(glyphShape, plateShape) : glyphShape, relativePos);
+                VoxelShape rear = getBackGlyphShape(master, face, dir, rotationDelta, normalX, normalZ);
+                if (rear.isEmpty()) return finalShape;
+                return Shapes.or(finalShape, sliceShape(rear, relativePos, face == AttachFace.WALL ? dir.getAxis() : null));
             } else if (master.hasBackplate()) {
                 plateShape = face == AttachFace.WALL
                         ? switch (dir) {
@@ -454,10 +459,76 @@ public class LetterBlock extends Block implements EntityBlock {
                         plateShape = SignRotation.widenAlongTangent(plateShape, rotation, Math.sqrt(2.0));
                     }
                 }
-                return master.hasBackplate() ? Shapes.or(glyphShape, plateShape) : glyphShape;
+                return master.hasBackplate()
+                        ? Shapes.or(glyphShape, plateShape, getBackGlyphShape(master, face, dir, rotationDelta, normalX, normalZ))
+                        : glyphShape;
             }
         }
         return letterShape;
+    }
+
+    private static VoxelShape getBackGlyphShape(LetterBlockEntity master, AttachFace face, Direction facing,
+                                               double rotationDelta, double normalX, double normalZ) {
+        if (!master.hasBackplate()) return Shapes.empty();
+        Direction rear = facing.getOpposite();
+        BlockState glyph = attachedGlyphState(master.getBackGlyph(), face, rear);
+        if (glyph == null) return Shapes.empty();
+        VoxelShape shape = glyph.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        if (shape.isEmpty()) return shape;
+        int size = master.getSize();
+        if (face == AttachFace.WALL) {
+            if (master.isPressed()) shape = compressPressedShape(shape, rear, 1.0 / 16.0);
+            if (size > 1) {
+                shape = scaleAndOffsetShape(shape, size, getMultiblockOffsetX(face, facing, size), getMultiblockOffsetZ(face, facing, size));
+            }
+            double shift = size + REAR_WALL_GLYPH_CLEARANCE;
+            shape = shape.move(rear.getStepX() * shift, 0, rear.getStepZ() * shift);
+            return size > 1 ? SignRotation.rotateAroundOrigin(shape, rotationDelta)
+                    : SignRotation.rotateAroundBlockCenter(shape, rotationDelta);
+        }
+        if (size > 1) {
+            shape = scaleAndOffsetShape(shape, size, getMultiblockOffsetX(face, facing, size), getMultiblockOffsetZ(face, facing, size));
+            shape = SignRotation.rotateAroundOrigin(shape, rotationDelta);
+        } else {
+            shape = SignRotation.rotateAroundBlockCenter(shape, rotationDelta);
+        }
+        int rotation = master.getFacingRotation();
+        double x = 0.5 + SignRotation.horizontalStepX(rotation, false) * (size - 1) * 0.5 - normalX * size / 8.0;
+        double z = 0.5 + SignRotation.horizontalStepZ(rotation, false) * (size - 1) * 0.5 - normalZ * size / 8.0;
+        return centerAttachedGlyph(glyph, shape, x, z, normalX, normalZ);
+    }
+
+    @Nullable
+    private static BlockState attachedGlyphState(ItemStack stack, AttachFace face, Direction facing) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || !(item.getBlock() instanceof LetterBlock letter)) {
+            return null;
+        }
+        return letter.defaultBlockState().setValue(FACE, face).setValue(FACING, facing);
+    }
+
+    static VoxelShape getGridBackGlyphShape(ItemStack stack, AttachFace face, Direction facing, int rotation) {
+        Direction rear = facing.getOpposite();
+        BlockState glyph = attachedGlyphState(stack, face, face == AttachFace.WALL ? rear : rear.getClockWise());
+        if (glyph == null) return Shapes.empty();
+        VoxelShape shape = glyph.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        double delta = SignRotation.deltaDegrees(rotation, facing);
+        if (face == AttachFace.WALL) {
+            double shift = 1 + REAR_WALL_GLYPH_CLEARANCE;
+            shape = shape.move(rear.getStepX() * shift, 0, rear.getStepZ() * shift);
+            return SignRotation.rotateAroundBlockCenter(shape, delta);
+        }
+        if (shape.isEmpty()) return shape;
+        double nx = SignRotation.facingX(rotation);
+        double nz = SignRotation.facingZ(rotation);
+        double length = Math.hypot(nx, nz);
+        nx /= length;
+        nz /= length;
+        shape = SignRotation.rotateAroundBlockCenter(shape, delta);
+        return centerAttachedGlyph(glyph, shape, 0.5 - nx / 8, 0.5 - nz / 8, nx, nz);
+    }
+
+    private static VoxelShape centerAttachedGlyph(BlockState glyph, VoxelShape shape, double x, double z, double nx, double nz) {
+        return isLateralDot(glyph) ? centerShapeAlongNormal(shape, x, z, nx, nz) : centerShapeAt(shape, x, z);
     }
 
     private static VoxelShape centerShapeAt(VoxelShape shape, double targetX, double targetZ) {
@@ -525,14 +596,26 @@ public class LetterBlock extends Block implements EntityBlock {
     }
 
     private static VoxelShape sliceShape(VoxelShape shape, BlockPos relativePos) {
+        return sliceShape(shape, relativePos, null);
+    }
+
+    private static VoxelShape sliceShape(VoxelShape shape, BlockPos relativePos, @Nullable Direction.Axis openAxis) {
         VoxelShape result = Shapes.empty();
         for (AABB box : shape.toAabbs()) {
-            double minX = Math.max(0.0, box.minX - relativePos.getX());
+            double minX = box.minX - relativePos.getX();
             double minY = Math.max(0.0, box.minY - relativePos.getY());
-            double minZ = Math.max(0.0, box.minZ - relativePos.getZ());
-            double maxX = Math.min(1.0, box.maxX - relativePos.getX());
+            double minZ = box.minZ - relativePos.getZ();
+            double maxX = box.maxX - relativePos.getX();
             double maxY = Math.min(1.0, box.maxY - relativePos.getY());
-            double maxZ = Math.min(1.0, box.maxZ - relativePos.getZ());
+            double maxZ = box.maxZ - relativePos.getZ();
+            if (openAxis != Direction.Axis.X) {
+                minX = Math.max(0.0, minX);
+                maxX = Math.min(1.0, maxX);
+            }
+            if (openAxis != Direction.Axis.Z) {
+                minZ = Math.max(0.0, minZ);
+                maxZ = Math.min(1.0, maxZ);
+            }
 
             if (minX < maxX && minY < maxY && minZ < maxZ) {
                 result = Shapes.or(result, Shapes.create(minX, minY, minZ, maxX, maxY, maxZ));
@@ -772,7 +855,7 @@ public class LetterBlock extends Block implements EntityBlock {
         if (isPulse && originMaster.isPressed()) return;
 
         boolean targetState = isPulse || !originMaster.isPressed();
-        int duration = isPulse ? (originMaster.isWoodMaterial() ? 30 : 20) : 0;
+        int duration = isPulse ? originMaster.getEffectiveButtonPulseTicks() : 0;
 
         Queue<BlockPos> queue = new LinkedList<>();
         Set<BlockPos> visited = new HashSet<>();

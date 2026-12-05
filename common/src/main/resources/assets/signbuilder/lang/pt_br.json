@@ -1,4 +1,8 @@
 {
+  "gui.signbuilder.wrench.pulse.duration": "Duração do pulso (segundos)",
+  "gui.signbuilder.wrench.pulse.auto": "Padrão",
+  "gui.signbuilder.wrench.pulse.help": "0,05–60 segundos. Deixe em branco para usar a duração do material (1 s ou 1,5 s para madeira).",
+  "gui.signbuilder.blueprint.materials": "Materiais necessários",
   "gui.signbuilder.lcd.gallery_filter.search": "Buscar animações",
   "gui.signbuilder.lcd.gallery_filter.clear": "Limpar busca",
   "gui.signbuilder.lcd.gallery_filter.favorites": "Favoritas",
@@ -497,6 +501,8 @@
   "block.signbuilder.symbol_tilde": "Til (~)",
   "block.signbuilder.symbol_key": "Símbolo de Chave",
   "block.signbuilder.symbol_lock": "Símbolo de Cadeado",
+  "block.signbuilder.symbol_cutlery": "Símbolo de talheres",
+  "block.signbuilder.symbol_accessibility": "Símbolo de acessibilidade",
   "block.signbuilder.symbol_trophy": "Símbolo de Troféu",
   "block.signbuilder.symbol_lightning": "Símbolo de Raio",
   "block.signbuilder.symbol_bitcoin": "Símbolo do Bitcoin",

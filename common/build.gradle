@@ -4,6 +4,9 @@ architectury {
 
 loom {
     accessWidenerPath = file("src/main/resources/signbuilder.accesswidener")
+    mixin {
+        useLegacyMixinAp = false
+    }
 }
 
 dependencies {
