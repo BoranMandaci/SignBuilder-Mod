@@ -4,7 +4,8 @@
   "package": "com.boran.signbuilder.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "SignBreakParticlesMixin"
+    "SignBreakParticlesMixin",
+    "LetterCaseMouseActionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

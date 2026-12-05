@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Boîte à lettres",
+  "tooltip.signbuilder.letter_case.capacity": "Caractères : %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Durée de l’impulsion (secondes)",
   "gui.signbuilder.wrench.pulse.auto": "Par défaut",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 secondes. Laisse le champ vide pour la durée du matériau (1 s ou 1,5 s pour le bois).",

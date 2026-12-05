@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "文字ケース",
+  "tooltip.signbuilder.letter_case.capacity": "文字の収納数：%s/%s",
   "gui.signbuilder.wrench.pulse.duration": "パルスの長さ（秒）",
   "gui.signbuilder.wrench.pulse.auto": "既定",
   "gui.signbuilder.wrench.pulse.help": "0.05～60秒。空欄にすると素材の既定値を使用します（通常は1秒、木材は1.5秒）。",

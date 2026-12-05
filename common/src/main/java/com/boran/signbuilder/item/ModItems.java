@@ -17,6 +17,10 @@ public class ModItems {
     public static final RegistrySupplier<Item> SIGN_BLUEPRINT = ITEMS.register("sign_blueprint",
             () -> new SignBlueprintItem(new Item.Properties().stacksTo(1).setId(ResourceKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(SignBuilder.MODID, "sign_blueprint")))));
 
+    public static final RegistrySupplier<Item> LETTER_CASE = ITEMS.register("letter_case",
+            () -> new LetterCaseItem(new Item.Properties().stacksTo(1).setId(ResourceKey.create(Registries.ITEM,
+                    ResourceLocation.fromNamespaceAndPath(SignBuilder.MODID, "letter_case")))));
+
     public static final RegistrySupplier<Item> WRENCH = ITEMS.register("wrench",
             () -> new WrenchItem(new Item.Properties().durability(256).setId(ResourceKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(SignBuilder.MODID, "wrench")))));
 

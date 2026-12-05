@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Harf Kutusu",
+  "tooltip.signbuilder.letter_case.capacity": "Kapasite: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Darbe süresi (saniye)",
   "gui.signbuilder.wrench.pulse.auto": "Varsayılan",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 saniye. Malzemenin varsayılan süresi için boş bırak (1 sn, ahşapta 1,5 sn).",

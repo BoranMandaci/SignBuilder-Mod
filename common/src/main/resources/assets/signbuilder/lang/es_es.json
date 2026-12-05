@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Caja de letras",
+  "tooltip.signbuilder.letter_case.capacity": "Caracteres: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Duración del pulso (segundos)",
   "gui.signbuilder.wrench.pulse.auto": "Predeterminada",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 segundos. Deja el campo vacío para usar la duración del material (1 s o 1,5 s para madera).",

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " A ",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "A": "minecraft:paper",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "signbuilder:letter_case",
+    "count": 1
+  }
+}

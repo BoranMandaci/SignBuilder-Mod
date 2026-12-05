@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Letter Case",
+  "tooltip.signbuilder.letter_case.capacity": "Glyphs: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Pulse duration (seconds)",
   "gui.signbuilder.wrench.pulse.auto": "Default",
   "gui.signbuilder.wrench.pulse.help": "0.05–60 seconds. Leave blank to use the material's default (1 s or 1.5 s for wood).",

@@ -26,6 +26,7 @@ public class ModCreativeModeTabs {
                         safeAccept(output, ModItems.PAINT_BRUSH);
                         safeAccept(output, ModItems.WRENCH);
                         safeAccept(output, ModItems.SIGN_BLUEPRINT);
+                        safeAccept(output, ModItems.LETTER_CASE);
                         safeAccept(output, ModBlocks.SIGN_PRESS_ITEM);
                         safeAccept(output, ModBlocks.BACKPLATE_ITEM);
                         safeAccept(output, ModBlocks.LCD_SCREEN_ITEM);

@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "字模盒",
+  "tooltip.signbuilder.letter_case.capacity": "已收纳字符：%s/%s",
   "gui.signbuilder.wrench.pulse.duration": "脉冲时长（秒）",
   "gui.signbuilder.wrench.pulse.auto": "默认",
   "gui.signbuilder.wrench.pulse.help": "0.05–60 秒。留空时使用材质默认时长（常规为 1 秒，木质为 1.5 秒）。",

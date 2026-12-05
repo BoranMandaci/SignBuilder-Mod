@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Cassetta dei caratteri",
+  "tooltip.signbuilder.letter_case.capacity": "Caratteri: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Durata dell’impulso (secondi)",
   "gui.signbuilder.wrench.pulse.auto": "Predefinita",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 secondi. Lascia vuoto per la durata del materiale (1 s o 1,5 s per il legno).",

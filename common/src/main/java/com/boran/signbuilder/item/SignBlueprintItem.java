@@ -3,6 +3,8 @@ package com.boran.signbuilder.item;
 import com.boran.signbuilder.block.LetterBlock;
 import com.boran.signbuilder.block.ModBlocks;
 import com.boran.signbuilder.block.SignRotation;
+import com.boran.signbuilder.block.SignMaterial;
+import com.boran.signbuilder.block.entity.GridSignBlockEntity;
 import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
@@ -10,6 +12,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -23,9 +26,12 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -350,7 +356,6 @@ public class SignBlueprintItem extends Item {
         List<Long> placedPositions = new ArrayList<>();
 
         int effectiveIdx = 0;
-        int blocksPerChar = (size == 3) ? 9 : (size == 2 ? 4 : 1);
         int frontTotal = frontCodePoints.size();
 
         if (!player.isCreative()) {
@@ -362,6 +367,7 @@ public class SignBlueprintItem extends Item {
             }
         }
 
+        word:
         for (int p = 0; p < frontTotal; p++) {
             int c = frontCodePoints.get(p);
             if (c == ' ') {
@@ -386,232 +392,25 @@ public class SignBlueprintItem extends Item {
                 }
             }
 
-            if (!isVertical) {
-                if (size == 1) {
-                    BlockPos currentPos = offsetRight(startPos, stepX, stepZ, effectiveIdx);
-                    if (!level.getBlockState(currentPos).canBeReplaced()) break;
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, currentPos, clickedFace, withBackplate, rotation, size, facing);
-                    blocksPlaced++;
-                    placedPositions.add(currentPos.asLong());
-                } else if (size == 2) {
-                    BlockPos basePos = offsetRight(startPos, stepX, stepZ, effectiveIdx * 2);
-                    BlockPos p10 = offsetRight(basePos, rightX, rightZ, 1);
-                    BlockPos p01 = basePos.relative(Direction.UP, 1);
-                    BlockPos p11 = offsetRight(basePos, rightX, rightZ, 1).relative(Direction.UP, 1);
-
-                    if (!level.getBlockState(basePos).canBeReplaced() || !level.getBlockState(p10).canBeReplaced() ||
-                            !level.getBlockState(p01).canBeReplaced() || !level.getBlockState(p11).canBeReplaced()) {
-                        break;
-                    }
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    BlockPos[] quad = {basePos, p10, p01, p11};
-                    for (BlockPos pPos : quad) {
-                        placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, pPos, clickedFace, withBackplate, rotation, size, facing);
-                        placedPositions.add(pPos.asLong());
-                        blocksPlaced++;
-                    }
-                } else {
-                    BlockPos basePos = offsetRight(startPos, stepX, stepZ, effectiveIdx * 3);
-                    boolean canPlaceAll = true;
-                    BlockPos[] grid = new BlockPos[9];
-                    int gIdx = 0;
-                    for (int dy = 0; dy < 3; dy++) {
-                        for (int dx = 0; dx < 3; dx++) {
-                            BlockPos pPos = offsetRight(basePos, rightX, rightZ, dx).relative(Direction.UP, dy);
-                            if (!level.getBlockState(pPos).canBeReplaced()) {
-                                canPlaceAll = false;
-                                break;
-                            }
-                            grid[gIdx++] = pPos;
-                        }
-                        if (!canPlaceAll) break;
-                    }
-
-                    if (!canPlaceAll) break;
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    for (BlockPos pPos : grid) {
-                        placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, pPos, clickedFace, withBackplate, rotation, size, facing);
-                        placedPositions.add(pPos.asLong());
-                        blocksPlaced++;
-                    }
+            BlockPos base = isVertical
+                    ? startPos.offset(0, stepDirY * effectiveIdx * size - (stepDirY < 0 ? size - 1 : 0), 0)
+                    : offsetRight(startPos, stepX, stepZ, effectiveIdx * size);
+            List<BlockPos> glyphPositions = new ArrayList<>(size * size);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    BlockPos target = offsetRight(base, rightX, rightZ, x).above(y);
+                    if (level.isOutsideBuildHeight(target) || !level.getBlockState(target).canBeReplaced()) break word;
+                    glyphPositions.add(target);
                 }
-            } else {
-                if (size == 1) {
-                    int posY = (stepDirY == 1)
-                            ? startPos.getY() + effectiveIdx
-                            : startPos.getY() - effectiveIdx;
+            }
 
-                    BlockPos currentPos = new BlockPos(startPos.getX(), posY, startPos.getZ());
-                    if (!level.getBlockState(currentPos).canBeReplaced()) break;
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, currentPos, clickedFace, withBackplate, rotation, size, facing);
-                    blocksPlaced++;
-                    placedPositions.add(currentPos.asLong());
-                } else if (size == 2) {
-                    int baseY = (stepDirY == 1)
-                            ? startPos.getY() + (effectiveIdx * 2)
-                            : startPos.getY() - 1 - (effectiveIdx * 2);
-
-                    BlockPos basePos = new BlockPos(startPos.getX(), baseY, startPos.getZ());
-                    BlockPos p10 = offsetRight(basePos, rightX, rightZ, 1);
-                    BlockPos p01 = basePos.relative(Direction.UP, 1);
-                    BlockPos p11 = offsetRight(basePos, rightX, rightZ, 1).relative(Direction.UP, 1);
-
-                    if (!level.getBlockState(basePos).canBeReplaced() || !level.getBlockState(p10).canBeReplaced() ||
-                            !level.getBlockState(p01).canBeReplaced() || !level.getBlockState(p11).canBeReplaced()) {
-                        break;
-                    }
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    BlockPos[] quad = {basePos, p10, p01, p11};
-                    for (BlockPos pPos : quad) {
-                        placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, pPos, clickedFace, withBackplate, rotation, size, facing);
-                        placedPositions.add(pPos.asLong());
-                        blocksPlaced++;
-                    }
-                } else {
-                    int baseY = (stepDirY == 1)
-                            ? startPos.getY() + (effectiveIdx * 3)
-                            : startPos.getY() - 2 - (effectiveIdx * 3);
-
-                    BlockPos basePos = new BlockPos(startPos.getX(), baseY, startPos.getZ());
-                    boolean canPlaceAll = true;
-                    BlockPos[] grid = new BlockPos[9];
-                    int gIdx = 0;
-                    for (int dy = 0; dy < 3; dy++) {
-                        for (int dx = 0; dx < 3; dx++) {
-                            BlockPos pPos = offsetRight(basePos, rightX, rightZ, dx).relative(Direction.UP, dy);
-                            if (!level.getBlockState(pPos).canBeReplaced()) {
-                                canPlaceAll = false;
-                                break;
-                            }
-                            grid[gIdx++] = pPos;
-                        }
-                        if (!canPlaceAll) break;
-                    }
-
-                    if (!canPlaceAll) break;
-
-                    if (!player.isCreative()) {
-                        int bpCost = withBackplate ? blocksPerChar : 0;
-                        if (backBlockToPlace == blockToPlace) {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar * 2) break;
-                        } else {
-                            if (countItemInInventory(player, blockToPlace.asItem()) < blocksPerChar) break;
-                            if (backBlockToPlace != null && countItemInInventory(player, backBlockToPlace.asItem()) < blocksPerChar) break;
-                        }
-                        if (bpCost > 0 && countItemInInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get()) < bpCost) break;
-
-                        if (backBlockToPlace == blockToPlace) {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar * 2);
-                        } else {
-                            consumeItemFromInventory(player, blockToPlace.asItem(), blocksPerChar);
-                            if (backBlockToPlace != null) consumeItemFromInventory(player, backBlockToPlace.asItem(), blocksPerChar);
-                        }
-                        if (bpCost > 0) consumeItemFromInventory(player, com.boran.signbuilder.block.ModBlocks.BACKPLATE_ITEM.get(), bpCost);
-                    }
-
-                    for (BlockPos pPos : grid) {
-                        placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace, pPos, clickedFace, withBackplate, rotation, size, facing);
-                        placedPositions.add(pPos.asLong());
-                        blocksPlaced++;
-                    }
-                }
+            PlacedAppearance appearance = null;
+            for (BlockPos target : glyphPositions) {
+                appearance = placeSingleBlock(level, player, pContext, blockToPlace, backBlockToPlace,
+                        target, clickedFace, withBackplate, rotation, facing, appearance);
+                if (appearance == null) break word;
+                placedPositions.add(target.asLong());
+                blocksPlaced++;
             }
             effectiveIdx++;
         }
@@ -640,33 +439,76 @@ public class SignBlueprintItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    private void placeSingleBlock(Level level, Player player, UseOnContext pContext, Block blockToPlace, @Nullable Block backBlockToPlace, BlockPos pos, Direction clickedFace, boolean withBackplate, int rotation, int size, Direction facing) {
-        BlockHitResult hitResult = new BlockHitResult(pContext.getClickLocation(), clickedFace, pos, pContext.isInside());
-        UseOnContext offsetContext = new UseOnContext(player, pContext.getHand(), hitResult);
-        BlockPlaceContext placeContext = new BlockPlaceContext(offsetContext);
-        BlockState stateToPlace = blockToPlace.getStateForPlacement(placeContext);
-        if (stateToPlace == null) stateToPlace = blockToPlace.defaultBlockState();
-        if (clickedFace.getAxis() == Direction.Axis.Y && stateToPlace.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)) {
-            stateToPlace = stateToPlace.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
+    @Nullable
+    private PlacedAppearance placeSingleBlock(Level level, Player player, UseOnContext context, Block block, @Nullable Block rearBlock,
+                                               BlockPos pos, Direction clickedFace, boolean withBackplate, int rotation, Direction facing,
+                                               @Nullable PlacedAppearance appearance) {
+        BlockHitResult hit = new BlockHitResult(context.getClickLocation(), clickedFace, pos, context.isInside());
+        BlockPlaceContext place = new BlockPlaceContext(new UseOnContext(player, context.getHand(), hit));
+        BlockState state = block.getStateForPlacement(place);
+        if (state == null) state = block.defaultBlockState();
+        if (clickedFace.getAxis() == Direction.Axis.Y && state.hasProperty(LetterBlock.FACING)) {
+            state = state.setValue(LetterBlock.FACING, facing);
+        }
+        if (!level.setBlock(pos, state, 3)) return null;
+
+        ItemStack front = ItemStack.EMPTY;
+        ItemStack rear = rearBlock == null ? ItemStack.EMPTY : new ItemStack(rearBlock);
+        if (!player.isCreative()) {
+            front = takeMaterials(player.getInventory(), block.asItem(), 1);
+            if (rearBlock != null) rear = takeMaterials(player.getInventory(), rearBlock.asItem(), 1);
+            if (withBackplate) takeMaterials(player.getInventory(), ModBlocks.BACKPLATE_ITEM.get(), 1);
         }
 
-        level.setBlock(pos, stateToPlace, 3);
-        ItemStack placedStack = new ItemStack(blockToPlace);
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, placedStack, t -> {
-            t.putInt("FacingRotation", rotation);
-            t.putString("id", "signbuilder:letter_block_entity");
+        // One enlarged character joins multiple blocks. The first block establishes the finish for that character.
+        if (appearance == null && !rear.isEmpty()) {
+            GlyphAppearance rearFinish = GlyphAppearance.from(rear);
+            CustomData.update(DataComponents.BLOCK_ENTITY_DATA, rear, rearFinish::write);
+        }
+        PlacedAppearance finish = appearance == null ? new PlacedAppearance(GlyphAppearance.from(front), rear) : appearance;
+        if (state.hasProperty(LetterBlock.MATERIAL) && state.getValue(LetterBlock.MATERIAL) != finish.front().material()) {
+            state = state.setValue(LetterBlock.MATERIAL, finish.front().material());
+            level.setBlock(pos, state, 3);
+        }
+        ItemStack placedStack = new ItemStack(block);
+        CustomData.update(DataComponents.BLOCK_ENTITY_DATA, placedStack, tag -> {
+            tag.putString("id", "signbuilder:letter_block_entity");
+            tag.putInt("FacingRotation", rotation);
+            finish.front().write(tag);
         });
-        blockToPlace.setPlacedBy(level, pos, stateToPlace, player, placedStack);
-
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof LetterBlockEntity letterBe) {
-            letterBe.setFacingRotation(rotation);
+        block.setPlacedBy(level, pos, state, player, placedStack);
+        if (level.getBlockEntity(pos) instanceof LetterBlockEntity letter) {
+            letter.setFacingRotation(rotation);
             if (withBackplate) {
-                letterBe.setHasBackplate(true);
-                if (backBlockToPlace != null && clickedFace.getAxis() == Direction.Axis.Y) {
-                    letterBe.setBackGlyph(new ItemStack(backBlockToPlace));
-                }
+                letter.setHasBackplate(true);
+                if (!finish.rear().isEmpty() && clickedFace.getAxis() == Direction.Axis.Y) letter.setBackGlyph(finish.rear());
             }
+        }
+        return finish;
+    }
+
+    private record PlacedAppearance(GlyphAppearance front, ItemStack rear) {}
+
+    private record GlyphAppearance(SignMaterial material, int color, boolean rainbow, boolean glow) {
+        static GlyphAppearance from(ItemStack stack) {
+            CompoundTag tag = stack.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+            BlockItemStateProperties properties = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY);
+            String materialName = tag.contains("SavedMaterial") ? tag.getString("SavedMaterial") : properties.properties().get("material");
+            SignMaterial material = SignMaterial.DEFAULT;
+            if (materialName != null && !materialName.isEmpty()) {
+                try {
+                    material = SignMaterial.valueOf(materialName.toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {}
+            }
+            return new GlyphAppearance(material, tag.contains("RGBColor") ? tag.getInt("RGBColor") : 0xFFFFFF,
+                    tag.getBoolean("IsRainbow"), tag.getBoolean("IsGlowInked"));
+        }
+
+        void write(CompoundTag tag) {
+            tag.putString("SavedMaterial", material.name());
+            tag.putInt("RGBColor", color);
+            tag.putBoolean("IsRainbow", rainbow);
+            tag.putBoolean("IsGlowInked", glow);
         }
     }
 
@@ -713,27 +555,39 @@ public class SignBlueprintItem extends Item {
 
     public static int countItemInInventory(Player player, Item item) {
         int count = 0;
+        boolean includeCases = LetterCaseItem.accepts(item);
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            if (stack.getItem() == item) count += stack.getCount();
+            if (stack.is(item)) count += stack.getCount();
+            if (includeCases && stack.getItem() instanceof LetterCaseItem) count += LetterCaseItem.count(stack, item);
         }
         return count;
     }
 
-    private void consumeItemFromInventory(Player player, Item item, int amount) {
-        int amountLeftToRemove = amount;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.getItem() == item) {
-                if (stack.getCount() >= amountLeftToRemove) {
-                    stack.shrink(amountLeftToRemove);
-                    break;
-                } else {
-                    amountLeftToRemove -= stack.getCount();
-                    stack.setCount(0);
-                }
+    // Use loose glyphs first, then the contents of cases in inventory order.
+    static ItemStack takeMaterials(Inventory inventory, Item item, int amount) {
+        ItemStack representative = ItemStack.EMPTY;
+        for (int i = 0; i < inventory.getContainerSize() && amount > 0; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(item)) {
+                if (representative.isEmpty()) representative = stack.copyWithCount(1);
+                int count = Math.min(amount, stack.getCount());
+                stack.shrink(count);
+                amount -= count;
             }
         }
+        if (amount > 0 && LetterCaseItem.accepts(item)) {
+            for (int i = 0; i < inventory.getContainerSize() && amount > 0; i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (!(stack.getItem() instanceof LetterCaseItem)) continue;
+                ItemStack removed = LetterCaseItem.take(stack, item, amount);
+                if (removed.isEmpty()) continue;
+                if (representative.isEmpty()) representative = removed.copyWithCount(1);
+                amount -= removed.getCount();
+            }
+        }
+        inventory.setChanged();
+        return representative;
     }
 
     private void sendMissingMaterialsMessage(Player player, Map<Item, Integer> missing) {
@@ -825,7 +679,8 @@ public class SignBlueprintItem extends Item {
         return cells;
     }
 
-    private void stampOrPlaceGridSign(Level level, Player player, BlockPos targetPos, Direction clickedFace, int gridSize, Map<Integer, String> cells, boolean withBackplate, boolean isBannerMode, boolean isVertical, int targetLine, int lineStartOffset, boolean isBack) {
+    private boolean stampOrPlaceGridSign(Level level, Player player, BlockPos targetPos, Direction clickedFace, int gridSize,
+                                          Map<Integer, String> cells, boolean withBackplate, boolean isBack, boolean wall) {
         BlockState currentState = level.getBlockState(targetPos);
         boolean isBackplate = currentState.getBlock() instanceof com.boran.signbuilder.block.BackplateBlock;
         boolean isGridSign = currentState.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock;
@@ -834,25 +689,11 @@ public class SignBlueprintItem extends Item {
 
         if (isGridSign) {
             if (level.getBlockEntity(targetPos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
-                for (Map.Entry<Integer, String> entry : cells.entrySet()) {
-                    int cIdx = entry.getKey();
-                    boolean cellIsBack = isBack || (cIdx >= 10000);
-                    int cellGridSize = gridSize;
-                    int col, row;
-                    if (cIdx >= 200) {
-                        cellGridSize = (cIdx % 10000) / 100;
-                        row = (cIdx % 100) / 10;
-                        col = cIdx % 10;
-                    } else {
-                        if (cIdx < 0 || cIdx >= gridSize * gridSize) continue;
-                        col = cIdx % gridSize;
-                        row = cIdx / gridSize;
-                    }
-                    gridBe.setCell(col, row, cellGridSize, cellIsBack, entry.getValue(), com.boran.signbuilder.block.SignMaterial.DEFAULT, 0xFFFFFF, false, 0);
-                }
+                placeGridCells(gridBe, player, cells, gridSize, isBack, wall);
                 gridBe.markRenderDirty();
                 gridBe.setChanged();
                 gridBe.sync();
+                return true;
             }
         } else if (isBackplate) {
             com.boran.signbuilder.block.SignMaterial bpFMat = com.boran.signbuilder.block.SignMaterial.DEFAULT;
@@ -905,7 +746,7 @@ public class SignBlueprintItem extends Item {
             BlockState newState = com.boran.signbuilder.block.ModBlocks.GRID_SIGN.get().defaultBlockState()
                     .setValue(com.boran.signbuilder.block.GridSignBlock.FACE, attachFace)
                     .setValue(com.boran.signbuilder.block.GridSignBlock.FACING, blockFacing);
-            level.setBlock(targetPos, newState, 3);
+            if (!level.setBlock(targetPos, newState, 3)) return false;
 
             if (level.getBlockEntity(targetPos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
                 gridBe.setHasBackplate(true);
@@ -920,25 +761,11 @@ public class SignBlueprintItem extends Item {
                 com.boran.signbuilder.block.GridSignBlock.updateLightLevel(level, targetPos, newState, gridBe);
 
                 gridBe.setGridSize(gridSize);
-                for (Map.Entry<Integer, String> entry : cells.entrySet()) {
-                    int cIdx = entry.getKey();
-                    boolean cellIsBack = isBack || (cIdx >= 10000);
-                    int cellGridSize = gridSize;
-                    int col, row;
-                    if (cIdx >= 200) {
-                        cellGridSize = (cIdx % 10000) / 100;
-                        row = (cIdx % 100) / 10;
-                        col = cIdx % 10;
-                    } else {
-                        if (cIdx < 0 || cIdx >= gridSize * gridSize) continue;
-                        col = cIdx % gridSize;
-                        row = cIdx / gridSize;
-                    }
-                    gridBe.setCell(col, row, cellGridSize, cellIsBack, entry.getValue(), com.boran.signbuilder.block.SignMaterial.DEFAULT, 0xFFFFFF, false, 0);
-                }
+                placeGridCells(gridBe, player, cells, gridSize, isBack, wall);
                 gridBe.markRenderDirty();
                 gridBe.setChanged();
                 gridBe.sync();
+                return true;
             }
         } else {
             AttachFace attachFace;
@@ -957,32 +784,46 @@ public class SignBlueprintItem extends Item {
             BlockState newState = com.boran.signbuilder.block.ModBlocks.GRID_SIGN.get().defaultBlockState()
                     .setValue(com.boran.signbuilder.block.GridSignBlock.FACE, attachFace)
                     .setValue(com.boran.signbuilder.block.GridSignBlock.FACING, blockFacing);
-            level.setBlock(targetPos, newState, 3);
+            if (!level.setBlock(targetPos, newState, 3)) return false;
 
             if (level.getBlockEntity(targetPos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
                 gridBe.setGridSize(gridSize);
                 int rot = SignRotation.fromDirection(blockFacing);
                 gridBe.setFacingRotation(rot);
                 gridBe.setHasBackplate(withBackplate);
-                for (Map.Entry<Integer, String> entry : cells.entrySet()) {
-                    int cIdx = entry.getKey();
-                    int cellGridSize = gridSize;
-                    int col, row;
-                    if (cIdx >= 200) {
-                        cellGridSize = (cIdx % 10000) / 100;
-                        row = (cIdx % 100) / 10;
-                        col = cIdx % 10;
-                    } else {
-                        if (cIdx < 0 || cIdx >= gridSize * gridSize) continue;
-                        col = cIdx % gridSize;
-                        row = cIdx / gridSize;
-                    }
-                    gridBe.setCell(col, row, cellGridSize, false, entry.getValue(), com.boran.signbuilder.block.SignMaterial.DEFAULT, 0xFFFFFF, false, 0);
-                }
+                placeGridCells(gridBe, player, cells, gridSize, isBack, wall);
                 gridBe.markRenderDirty();
                 gridBe.setChanged();
                 gridBe.sync();
+                return true;
             }
+        }
+        return false;
+    }
+
+    private static void placeGridCells(GridSignBlockEntity grid, Player player, Map<Integer, String> cells,
+                                       int gridSize, boolean isBack, boolean wall) {
+        for (Map.Entry<Integer, String> entry : cells.entrySet()) {
+            int index = entry.getKey();
+            if (wall && index >= 10000) continue;
+            int cellSize = gridSize;
+            int col, row;
+            if (index >= 200) {
+                cellSize = (index % 10000) / 100;
+                row = (index % 100) / 10;
+                col = index % 10;
+            } else {
+                if (index < 0 || index >= gridSize * gridSize) continue;
+                col = index % gridSize;
+                row = index / gridSize;
+            }
+            String path = entry.getValue();
+            Block block = BuiltInRegistries.BLOCK.getValue(ResourceLocation.fromNamespaceAndPath("signbuilder", path));
+            if (block == Blocks.AIR) continue;
+            ItemStack used = player.isCreative() ? ItemStack.EMPTY : takeMaterials(player.getInventory(), block.asItem(), 1);
+            GlyphAppearance paint = GlyphAppearance.from(used);
+            grid.setCell(col, row, cellSize, isBack || index >= 10000, path, paint.material(), paint.color(),
+                    paint.rainbow(), 0, paint.glow());
         }
     }
 
@@ -1225,7 +1066,7 @@ public class SignBlueprintItem extends Item {
                 canPlace = canPlaceGridBlock(level, bPos, effectiveFace, gridSize, blocksCells.get(b), isBack);
             }
 
-            if (canPlace) {
+            if (canPlace && !level.isOutsideBuildHeight(bPos)) {
                 validBlockIndices.add(b);
             } else {
                 player.displayClientMessage(Component.translatable("tooltip.signbuilder.blueprint.obstructed").withStyle(ChatFormatting.RED), true);
@@ -1252,19 +1093,18 @@ public class SignBlueprintItem extends Item {
                 return InteractionResult.FAIL;
             }
 
-            for (Map.Entry<Item, Integer> entry : materials.entrySet()) {
-                consumeItemFromInventory(player, entry.getKey(), entry.getValue());
-            }
         }
 
         List<Long> placedPositions = new ArrayList<>();
         for (int b : validBlockIndices) {
             BlockPos bPos = targetPositions.get(b);
-            int lineStartOffset = (b == 0) ? startOffset : 0;
-            stampOrPlaceGridSign(level, player, bPos, effectiveFace, gridSize, blocksCells.get(b), withBackplate, isBannerMode, isVertical, targetLine, lineStartOffset, isBack);
+            boolean addPlate = withBackplate && !isStampableTarget(level, bPos, level.getBlockState(bPos));
+            if (!stampOrPlaceGridSign(level, player, bPos, effectiveFace, gridSize, blocksCells.get(b), withBackplate, isBack, wall)) break;
+            if (!player.isCreative() && addPlate) takeMaterials(player.getInventory(), ModBlocks.BACKPLATE_ITEM.get(), 1);
             placedPositions.add(bPos.asLong());
         }
 
+        if (placedPositions.isEmpty()) return InteractionResult.FAIL;
         level.playSound(null, startPos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
         long[] posArray = placedPositions.stream().mapToLong(l -> l).toArray();
         net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> t.putLongArray("UndoHistory", posArray));

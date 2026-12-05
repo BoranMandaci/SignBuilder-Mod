@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Buchstabenkasten",
+  "tooltip.signbuilder.letter_case.capacity": "Zeichen: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Impulsdauer (Sekunden)",
   "gui.signbuilder.wrench.pulse.auto": "Standard",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 Sekunden. Leer lassen für die Standarddauer (1 s oder 1,5 s bei Holz).",

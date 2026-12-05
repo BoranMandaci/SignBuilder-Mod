@@ -1,4 +1,6 @@
 {
+  "item.signbuilder.letter_case": "Кассета для литер",
+  "tooltip.signbuilder.letter_case.capacity": "Символы: %s/%s",
   "gui.signbuilder.wrench.pulse.duration": "Длительность импульса (секунды)",
   "gui.signbuilder.wrench.pulse.auto": "По умолчанию",
   "gui.signbuilder.wrench.pulse.help": "0,05–60 секунд. Оставьте поле пустым для времени по материалу (1 с или 1,5 с для дерева).",
