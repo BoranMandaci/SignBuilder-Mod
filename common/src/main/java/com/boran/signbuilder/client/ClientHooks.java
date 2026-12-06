@@ -12,7 +12,18 @@ import java.util.List;
 
 public class ClientHooks {
     public static void openBlueprintScreen(String text) {
-        Minecraft.getInstance().setScreen(new BlueprintScreen(text));
+        Minecraft mc = Minecraft.getInstance();
+        BlueprintScreen blueprint = new BlueprintScreen(text);
+        ItemStack held = mc.player.getMainHandItem();
+        if (!(held.getItem() instanceof com.boran.signbuilder.item.SignBlueprintItem)) held = mc.player.getOffhandItem();
+        var tag = held.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        mc.setScreen(tag.getInt(com.boran.signbuilder.item.ArchBlueprint.MODE) > 0
+                ? new com.boran.signbuilder.client.screen.ArchBlueprintScreen(blueprint) : blueprint);
+    }
+
+    public static void openSignpostArm(com.boran.signbuilder.block.entity.SignpostArmEntity arm) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.SignpostArmScreen(arm));
     }
 
     public static void openPaintBrushScreen() {

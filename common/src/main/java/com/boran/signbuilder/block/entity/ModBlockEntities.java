@@ -49,6 +49,14 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("lcd_screen_block_entity", () ->
                     new BlockEntityType<>(LcdScreenBlockEntity::new, Set.of(ModBlocks.LCD_SCREEN.get())));
 
+    public static final RegistrySupplier<BlockEntityType<SignpostArmEntity>> SIGNPOST_ARM =
+            BLOCK_ENTITIES.register("signpost_arm", () ->
+                    new BlockEntityType<>(SignpostArmEntity::new, Set.of(ModBlocks.SIGNPOST_ARM.get(), ModBlocks.LONG_SIGNPOST_ARM.get())));
+
+    public static final RegistrySupplier<BlockEntityType<ArchPanelEntity>> ARCH_PANEL =
+            BLOCK_ENTITIES.register("arch_panel", () ->
+                    new BlockEntityType<>(ArchPanelEntity::new, Set.of(ModBlocks.ARCH_PANEL.get())));
+
     public static void register() {
         BLOCK_ENTITIES.register();
     }

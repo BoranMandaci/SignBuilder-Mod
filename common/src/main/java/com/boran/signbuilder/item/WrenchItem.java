@@ -7,6 +7,7 @@ import dev.architectury.utils.EnvExecutor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -18,6 +19,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -219,6 +221,27 @@ public class WrenchItem extends Item {
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
+        }
+
+        if (level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.ArchPanelEntity arch) {
+            if (player == null || arch.placement() == null || tagData.getInt("ActiveTab") != 0) return InteractionResult.PASS;
+            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                if (player.isShiftKeyDown()) {
+                    CompoundTag copied = ArchLighting.copyConfiguration(server, arch);
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, current -> current.merge(copied));
+                    int mode = copied.getInt("WrenchMode");
+                    player.displayClientMessage(Component.translatable("message.signbuilder.wrench.mode_copied")
+                            .append(Component.translatable(mode == -1 ? "gui.signbuilder.wrench.mode.turn_off" : getModeTranslationKey(mode))), true);
+                } else {
+                    if (!ArchLighting.apply(server, arch, player, tagData)) return InteractionResult.FAIL;
+                    if (!player.isCreative()) {
+                        stack.hurtAndBreak(1, player, pContext.getHand() == InteractionHand.MAIN_HAND
+                                ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+                    }
+                }
+                level.playSound(null, pos, SoundEvents.COPPER_HIT, SoundSource.BLOCKS, 1.0F, 1.5F);
+            }
+            return InteractionResult.SUCCESS;
         }
 
         if (clickedBlock.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock && level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {

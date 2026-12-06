@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "SignBreakParticlesMixin",
-    "LetterCaseMouseActionsMixin"
+    "LetterCaseMouseActionsMixin",
+    "SignpostArmPickMixin"
   ],
   "injectors": {
     "defaultRequire": 1

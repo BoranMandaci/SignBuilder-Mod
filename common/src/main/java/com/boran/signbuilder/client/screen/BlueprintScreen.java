@@ -181,13 +181,16 @@ public class BlueprintScreen extends Screen {
         this.tabGridButton = new BlueprintActionButton(tab2X, tabY, tabW, scaledY(16), Component.translatable("gui.signbuilder.blueprint.tab_grid"), 0xFF57C8D9, this.activeTab == 1, () -> switchTab(1));
         this.addRenderableWidget(this.tabNormalButton);
         this.addRenderableWidget(this.tabGridButton);
+        this.addRenderableWidget(new BlueprintActionButton(tab2X + tabW + 4, tabY, tabW, scaledY(16),
+                Component.translatable("gui.signbuilder.blueprint.arch"), 0xFFE2B57B, false,
+                () -> this.minecraft.setScreen(new ArchBlueprintScreen(this))));
 
         int inputX = this.panelX + 14;
         int inputY = this.panelY + scaledY(58);
         int inputHeight = scaledY(18);
         int textOffsetY = Math.max(0, (inputHeight - this.font.lineHeight) / 2);
 
-        this.textField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.literal("FrontWord"));
+        this.textField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.side_front"));
         this.textField.setMaxLength(32);
         this.textField.setValue(this.normalFrontText);
         this.textField.setBordered(false);
@@ -196,7 +199,7 @@ public class BlueprintScreen extends Screen {
         this.textField.setResponder(val -> this.normalFrontText = val);
         this.addRenderableWidget(this.textField);
 
-        this.backTextField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.literal("BackWord"));
+        this.backTextField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.side_back"));
         this.backTextField.setMaxLength(32);
         this.backTextField.setValue(this.normalBackText);
         this.backTextField.setBordered(false);
@@ -214,7 +217,7 @@ public class BlueprintScreen extends Screen {
         int clearBtnW = Math.max(48, this.font.width(Component.translatable("gui.signbuilder.blueprint.clear_all")) + 12);
         int gridInputW = rightW - clearBtnW - 6;
 
-        this.gridTextField = new EditBox(this.font, rightX + 6, inputY + textOffsetY, Math.max(0, gridInputW - 12), Math.max(1, inputHeight - textOffsetY), Component.literal("GridWord"));
+        this.gridTextField = new EditBox(this.font, rightX + 6, inputY + textOffsetY, Math.max(0, gridInputW - 12), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.grid_text"));
         this.gridTextField.setMaxLength(this.isBannerMode ? 64 : this.gridSize * this.gridSize);
         this.gridTextField.setBordered(false);
         this.gridTextField.setTextColor(SignBuilderUi.TEXT);

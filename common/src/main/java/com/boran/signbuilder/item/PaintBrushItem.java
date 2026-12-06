@@ -111,6 +111,12 @@ public class PaintBrushItem extends Item {
         BlockState state = level.getBlockState(pos);
         BlockEntity blockEntity = level.getBlockEntity(pos);
 
+        if (blockEntity instanceof com.boran.signbuilder.block.entity.ArchPanelEntity panel && player != null) {
+            boolean rear = com.boran.signbuilder.block.ArchPanelBlock.rearSide(state, pos, context.getClickedFace(), player.getEyePosition());
+            ItemStack glyph = panel.glyph(rear);
+            return glyph.isEmpty() ? InteractionResult.PASS : paintArchGlyph(panel, glyph, player, stack, context);
+        }
+
         if (state.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock && blockEntity instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
             return handleGridSignInteraction(level, pos, state, gridBe, player, stack, context);
         }
@@ -164,7 +170,7 @@ public class PaintBrushItem extends Item {
             if (!level.isClientSide()) {
                 int copiedColor = letterEntity.isRainbow() ? -1 : letterEntity.getRgbColor();
                 net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> t.putInt("SelectedColor", copiedColor));
-                if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [Rainbow]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
+                if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [").append(Component.translatable("color.signbuilder.rainbow")).append("]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
                 else player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [#" + String.format("%06X", copiedColor).toUpperCase() + "]").withStyle(Style.EMPTY.withColor(copiedColor)), true);
             }
             level.playSound(null, targetPos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6F, 1.2F);
@@ -240,6 +246,37 @@ public class PaintBrushItem extends Item {
             }
         }
 
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult paintArchGlyph(com.boran.signbuilder.block.entity.ArchPanelEntity panel,
+                                            ItemStack glyph, Player player, ItemStack brush, UseOnContext context) {
+        Level level = context.getLevel();
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        var paint = brush.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        var style = glyph.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        if (player != null && player.isShiftKeyDown()) {
+            int sampled = style.getBoolean("IsRainbow") ? -1 : style.contains("RGBColor") ? style.getInt("RGBColor") : 0xFFFFFF;
+            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    brush, data -> data.putInt("SelectedColor", sampled));
+            player.displayClientMessage(Component.translatable("message.signbuilder.color_copied"), true);
+            return InteractionResult.SUCCESS;
+        }
+        int color = paint.getInt("SelectedColor");
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+                glyph, data -> {
+                    data.putString("id", "signbuilder:letter_block_entity");
+                    data.putBoolean("IsRainbow", color == -1);
+                    if (color != -1) data.putInt("RGBColor", getActualHexColor(color));
+                });
+        panel.refresh();
+        level.playSound(null, panel.getBlockPos(), SoundEvents.DYE_USE, SoundSource.BLOCKS, 1F, 1F);
+        if (player != null && !player.isCreative()) {
+            brush.hurtAndBreak(1, player, context.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                    ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+        }
         return InteractionResult.SUCCESS;
     }
 
@@ -702,7 +739,7 @@ public class PaintBrushItem extends Item {
                             t.remove("SelectedMaterial");
                         }
                     });
-                    if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [Rainbow]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
+                    if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [").append(Component.translatable("color.signbuilder.rainbow")).append("]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
                     else player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [#" + String.format("%06X", copiedColor).toUpperCase() + "]").withStyle(Style.EMPTY.withColor(copiedColor)), true);
                 }
             }

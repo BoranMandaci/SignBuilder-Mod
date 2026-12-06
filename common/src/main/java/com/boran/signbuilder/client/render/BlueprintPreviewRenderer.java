@@ -82,6 +82,11 @@ public class BlueprintPreviewRenderer {
         HitResult hit = mc.hitResult;
         if (!(hit instanceof BlockHitResult blockHit) || blockHit.getType() != HitResult.Type.BLOCK) return;
 
+        if (tag.getInt(com.boran.signbuilder.item.ArchBlueprint.MODE) > 0) {
+            renderArchPreview(poseStack, mc, player, level, camera, tag, blockHit);
+            return;
+        }
+
         if (tag.getBoolean("IsGridMode")) {
             renderGridPreview(poseStack, mc, player, level, camera, tag, blockHit);
             return;
@@ -831,6 +836,65 @@ public class BlueprintPreviewRenderer {
         renderMaterials(poseStack, mc, player, camera, baseTargetPos, 1, bufferSource, materials);
     }
     private record MaterialRow(String name, int available, int required) {}
+
+    private static void renderArchPreview(PoseStack pose, Minecraft mc, Player player, Level level, Camera camera,
+                                          CompoundTag tag, BlockHitResult hit) {
+        BlockPos start = com.boran.signbuilder.item.ArchBlueprint.start(level, tag);
+        BlockPos end = com.boran.signbuilder.item.ArchBlueprint.anchor(level, hit.getBlockPos(), hit.getDirection());
+        if (end == null) return;
+        var plan = com.boran.signbuilder.item.ArchBlueprint.plan(start, end,
+                tag.getString("ArchText"), tag.getInt(com.boran.signbuilder.item.ArchBlueprint.MODE));
+        var buffer = mc.renderBuffers().bufferSource();
+        var consumer = buffer.getBuffer(RenderType.translucent());
+        var structure = com.boran.signbuilder.block.SignStructure.fromId(tag.getInt(com.boran.signbuilder.item.ArchBlueprint.STRUCTURE));
+        var wood = ArchitecturalSignRenderer.structureSurface(structure);
+        var renderer = mc.getBlockRenderer();
+        var woodModel = renderer.getBlockModel(wood);
+        var cameraPos = camera.getPosition();
+        if (plan == null) {
+            pose.pushPose();
+            pose.translate(end.getX() - cameraPos.x, end.getY() + 0.023 - cameraPos.y, end.getZ() - cameraPos.z);
+            pose.scale(1, 0.07F, 1);
+            renderGhostModel(pose, consumer, woodModel, wood, start == null ? 0.36F : 1F,
+                    start == null ? 0.95F : 0.27F, start == null ? 1F : 0.27F, 0.65F, 15728880);
+            pose.popPose();
+            buffer.endBatch(RenderType.translucent());
+            return;
+        }
+        var sprite = ArchitecturalSignRenderer.archTexture(structure);
+        var existing = plan.existing(level);
+        boolean replacing = !existing.isEmpty();
+        for (int i = 0; i < plan.panels().size(); i++) {
+            var panel = plan.panels().get(i);
+            boolean clear = replacing ? level.mayInteract(player, panel.pos()) : plan.canPlace(level, player, panel);
+            pose.pushPose();
+            pose.translate(panel.pos().getX() - cameraPos.x, panel.pos().getY() - cameraPos.y,
+                    panel.pos().getZ() - cameraPos.z);
+            if (!replacing || existing.get(i).structure() != structure) {
+                pose.pushPose();
+                ArchitecturalSignRenderer.orient(pose, plan.right());
+                if (replacing) pose.scale(1F, 1F, 1.025F);
+                ArchitecturalSignRenderer.archBoard(pose, consumer, sprite, panel.center(),
+                        panel.slope(), clear ? 0x85F7FF : 0xFF4D4D, 133, 15728880,
+                        i == 0, i == plan.panels().size() - 1);
+                pose.popPose();
+            }
+            if (panel.glyph() != null) {
+                int span = plan.panels().size() - 1;
+                float curvature = com.boran.signbuilder.item.ArchTextLayout.curvature(span,
+                        tag.getInt(com.boran.signbuilder.item.ArchBlueprint.MODE));
+                ArchitecturalSignRenderer.archGlyphPose(pose, plan.right(), panel.center(), panel.slope(),
+                        curvature, span, replacing ? 0.15F : 0.131F, false);
+                BlockState glyph = ArchitecturalSignRenderer.glyphState(panel.glyph(), com.boran.signbuilder.block.SignMaterial.DEFAULT);
+                renderGhostModel(pose, consumer, renderer.getBlockModel(glyph), glyph, 1F,
+                        clear ? 1F : 0.34F, clear ? 1F : 0.34F, 0.78F, 15728880);
+            }
+            pose.popPose();
+        }
+        buffer.endBatch(RenderType.translucent());
+        renderMaterials(pose, mc, player, camera, start, 2, buffer,
+                replacing ? plan.replacementMaterials(existing, structure) : plan.materials(structure));
+    }
 
     private static void renderMaterials(PoseStack pose, Minecraft mc, Player player, Camera camera, BlockPos anchor,
                                         int height, MultiBufferSource.BufferSource buffer, Map<Item, Integer> materials) {

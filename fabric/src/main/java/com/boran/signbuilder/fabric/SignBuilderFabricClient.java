@@ -2,6 +2,7 @@ package com.boran.signbuilder.fabric;
 
 import com.boran.signbuilder.block.ModBlocks;
 import com.boran.signbuilder.block.entity.ModBlockEntities;
+import com.boran.signbuilder.client.render.ArchitecturalSignRenderer;
 import com.boran.signbuilder.client.render.BlueprintPreviewRenderer;
 import com.boran.signbuilder.client.render.GridSignBlockEntityRenderer;
 import com.boran.signbuilder.client.render.LetterBlockEntityRenderer;
@@ -32,6 +33,8 @@ public class SignBuilderFabricClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.GRID_SIGN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.LCD_SCREEN.get(), RenderType.cutout());
 
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> ArchitecturalSignRenderer.renderWorld(
+                context.world(), context.matrixStack(), context.camera(), context.frustum()));
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
             BlueprintPreviewRenderer.render(context.matrixStack());
             com.boran.signbuilder.client.render.GridPreviewRenderer.render(context.matrixStack());

@@ -1,6 +1,9 @@
 package com.boran.signbuilder.mixin.client;
 
+import com.boran.signbuilder.block.ArchPanelBlock;
 import com.boran.signbuilder.block.BackplateBlock;
+import com.boran.signbuilder.block.SignpostArmBlock;
+import com.boran.signbuilder.block.SignpostBlock;
 import com.boran.signbuilder.block.GridSignBlock;
 import com.boran.signbuilder.block.LetterBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -28,14 +31,17 @@ abstract class SignBreakParticlesMixin {
 
     @Inject(method = "destroy", at = @At("HEAD"), cancellable = true)
     private void signbuilder$limitSignBreakParticles(BlockPos pos, BlockState state, CallbackInfo callback) {
-        if (!(state.getBlock() instanceof LetterBlock || state.getBlock() instanceof BackplateBlock
+        boolean architectural = state.getBlock() instanceof ArchPanelBlock || state.getBlock() instanceof SignpostBlock
+                || state.getBlock() instanceof SignpostArmBlock;
+        if (!architectural && !(state.getBlock() instanceof LetterBlock || state.getBlock() instanceof BackplateBlock
                 || state.getBlock() instanceof GridSignBlock)) return;
         callback.cancel();
         if (level == null || !state.shouldSpawnTerrainParticles()) return;
         List<AABB> boxes = state.getShape(level, pos).toAabbs();
         if (boxes.isEmpty()) return;
         RandomSource random = level.getRandom();
-        for (int i = 0; i < 6; i++) {
+        int count = architectural ? 3 : 6;
+        for (int i = 0; i < count; i++) {
             AABB box = boxes.get(random.nextInt(boxes.size()));
             double x = Mth.lerp(random.nextDouble(), box.minX, box.maxX);
             double y = Mth.lerp(random.nextDouble(), box.minY, box.maxY);

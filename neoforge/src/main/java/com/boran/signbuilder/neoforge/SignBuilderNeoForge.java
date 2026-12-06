@@ -2,10 +2,12 @@ package com.boran.signbuilder.neoforge;
 
 import com.boran.signbuilder.SignBuilder;
 import com.boran.signbuilder.block.entity.ModBlockEntities;
+import com.boran.signbuilder.client.render.ArchitecturalSignRenderer;
 import com.boran.signbuilder.client.render.BlueprintPreviewRenderer;
 import com.boran.signbuilder.client.render.LetterBlockEntityRenderer;
 import com.boran.signbuilder.client.render.ModColorHandlers;
 import com.boran.signbuilder.client.render.StorageHighlightRenderer;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -46,7 +48,10 @@ public class SignBuilderNeoForge {
     }
 
     private void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            ArchitecturalSignRenderer.renderWorld(Minecraft.getInstance().level, event.getPoseStack(),
+                    event.getCamera(), event.getFrustum());
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             BlueprintPreviewRenderer.render(event.getPoseStack());
             com.boran.signbuilder.client.render.GridPreviewRenderer.render(event.getPoseStack());
             StorageHighlightRenderer.render(event.getPoseStack());

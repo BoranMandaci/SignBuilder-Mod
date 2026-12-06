@@ -72,6 +72,15 @@ public class SignBlueprintItem extends Item {
         int gridSize = 3;
         String gridText = "";
         CompoundTag tag = pStack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        if (tag.getInt(ArchBlueprint.MODE) > 0) {
+            pTooltipComponents.add(Component.translatable("gui.signbuilder.blueprint.arch").withStyle(ChatFormatting.GOLD));
+            pTooltipComponents.add(Component.literal(tag.getString("ArchText")).withStyle(ChatFormatting.WHITE));
+            pTooltipComponents.add(Component.translatable(com.boran.signbuilder.block.SignStructure.fromId(
+                    tag.getInt(ArchBlueprint.STRUCTURE)).labelKey()).withStyle(ChatFormatting.GRAY));
+            pTooltipComponents.add(Component.translatable(tag.getInt(ArchBlueprint.MODE) == 2
+                    ? "gui.signbuilder.arch.high" : "gui.signbuilder.arch.low").withStyle(ChatFormatting.GRAY));
+            return;
+        }
         if (!tag.isEmpty()) {
             if (tag.contains("BlueprintText")) currentText = tag.getString("BlueprintText");
             if (tag.contains("BlueprintBackText")) backText = tag.getString("BlueprintBackText");
@@ -99,7 +108,7 @@ public class SignBlueprintItem extends Item {
                 modeComp = Component.translatable("gui.signbuilder.blueprint.mode_single")
                         .withStyle(ChatFormatting.AQUA);
             }
-            pTooltipComponents.add(Component.literal("Mode: ").withStyle(ChatFormatting.GRAY).append(modeComp));
+            pTooltipComponents.add(Component.translatable("gui.signbuilder.blueprint.mode", modeComp).withStyle(ChatFormatting.GRAY));
 
             boolean hasCells = false;
             if (tag.contains("GridCells", Tag.TAG_LIST)) {
@@ -117,10 +126,10 @@ public class SignBlueprintItem extends Item {
             }
 
             if (withBackplate) {
-                pTooltipComponents.add(Component.literal("Backplate: ").withStyle(ChatFormatting.GRAY)
+                pTooltipComponents.add(Component.translatable("block.signbuilder.backplate").withStyle(ChatFormatting.GRAY).append(": ")
                         .append(Component.translatable("gui.signbuilder.on").withStyle(ChatFormatting.GREEN)));
             } else {
-                pTooltipComponents.add(Component.literal("Backplate: ").withStyle(ChatFormatting.GRAY)
+                pTooltipComponents.add(Component.translatable("block.signbuilder.backplate").withStyle(ChatFormatting.GRAY).append(": ")
                         .append(Component.translatable("gui.signbuilder.off").withStyle(ChatFormatting.DARK_GRAY)));
             }
 
@@ -130,7 +139,7 @@ public class SignBlueprintItem extends Item {
                 case 2 -> Component.translatable("gui.signbuilder.blueprint.dir.right_to_left").withStyle(ChatFormatting.YELLOW);
                 default -> Component.translatable("gui.signbuilder.blueprint.dir.left_to_right").withStyle(ChatFormatting.GREEN);
             };
-            pTooltipComponents.add(Component.literal("Placement: ").withStyle(ChatFormatting.GRAY).append(dirComp));
+            pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.placement").withStyle(ChatFormatting.GRAY).append(": ").append(dirComp));
 
             pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.usage")
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -154,12 +163,16 @@ public class SignBlueprintItem extends Item {
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
 
-        String sizeText = (size == 3) ? "3x3 Multi-Block" : (size == 2 ? "2x2 Multi-Block" : "1x1 Normal");
+        Component sizeText = Component.translatable(switch (size) {
+            case 3 -> "gui.signbuilder.blueprint.size.3x3";
+            case 2 -> "gui.signbuilder.blueprint.size.2x2";
+            default -> "gui.signbuilder.blueprint.size.1x1";
+        });
         ChatFormatting sizeColor = (size == 3) ? ChatFormatting.LIGHT_PURPLE : (size == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA);
-        pTooltipComponents.add(Component.literal("Size: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(sizeText).withStyle(sizeColor)));
+        pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.size").withStyle(ChatFormatting.GRAY).append(": ")
+                .append(sizeText.copy().withStyle(sizeColor)));
 
-        pTooltipComponents.add(Component.literal("Direction: ").withStyle(ChatFormatting.GRAY)
+        pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.direction").withStyle(ChatFormatting.GRAY).append(": ")
                 .append(Component.translatable(isVertical ? "gui.signbuilder.blueprint.vertical" : "gui.signbuilder.blueprint.horizontal")
                         .withStyle(isVertical ? ChatFormatting.YELLOW : ChatFormatting.GREEN)));
 
@@ -168,9 +181,9 @@ public class SignBlueprintItem extends Item {
             Component bpComp = isDouble
                     ? Component.translatable("gui.signbuilder.blueprint.double_sided").withStyle(ChatFormatting.GOLD)
                     : Component.translatable("gui.signbuilder.on").withStyle(ChatFormatting.GREEN);
-            pTooltipComponents.add(Component.literal("Backplate: ").withStyle(ChatFormatting.GRAY).append(bpComp));
+            pTooltipComponents.add(Component.translatable("block.signbuilder.backplate").withStyle(ChatFormatting.GRAY).append(": ").append(bpComp));
         } else {
-            pTooltipComponents.add(Component.literal("Backplate: ").withStyle(ChatFormatting.GRAY)
+            pTooltipComponents.add(Component.translatable("block.signbuilder.backplate").withStyle(ChatFormatting.GRAY).append(": ")
                     .append(Component.translatable("gui.signbuilder.off").withStyle(ChatFormatting.GRAY)));
         }
 
@@ -180,7 +193,7 @@ public class SignBlueprintItem extends Item {
             case 2 -> Component.translatable("gui.signbuilder.blueprint.dir.right_to_left").withStyle(ChatFormatting.YELLOW);
             default -> Component.translatable("gui.signbuilder.blueprint.dir.left_to_right").withStyle(ChatFormatting.GREEN);
         };
-        pTooltipComponents.add(Component.literal("Placement: ").withStyle(ChatFormatting.GRAY).append(dirComp));
+        pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.placement").withStyle(ChatFormatting.GRAY).append(": ").append(dirComp));
 
         pTooltipComponents.add(Component.translatable("tooltip.signbuilder.blueprint.usage")
                 .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -194,6 +207,11 @@ public class SignBlueprintItem extends Item {
         if (pPlayer.isShiftKeyDown()) {
             if (!pLevel.isClientSide()) {
                 CompoundTag currentTag = stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+                if (currentTag.getInt(ArchBlueprint.MODE) > 0) {
+                    net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, stack, ArchBlueprint::reset);
+                    pPlayer.displayClientMessage(Component.translatable("message.signbuilder.arch.first_anchor"), true);
+                    return InteractionResult.SUCCESS;
+                }
                 boolean isGrid = currentTag.getBoolean("IsGridMode");
                 if (isGrid) {
                     int gSize = currentTag.contains("GridSize") ? currentTag.getInt("GridSize") : 3;
@@ -203,7 +221,7 @@ public class SignBlueprintItem extends Item {
                         t.putInt("GridSize", nextGridSize);
                     });
                     pPlayer.displayClientMessage(
-                            Component.literal("Blueprint Grid: ").withStyle(ChatFormatting.YELLOW)
+                            Component.translatable("tooltip.signbuilder.blueprint.mode.grid").withStyle(ChatFormatting.YELLOW).append(": ")
                                     .append(Component.literal(nextGridSize + "x" + nextGridSize).withStyle(ChatFormatting.GOLD)),
                             true
                     );
@@ -244,7 +262,7 @@ public class SignBlueprintItem extends Item {
                 ChatFormatting color = (nextSize == 3) ? ChatFormatting.LIGHT_PURPLE : (nextSize == 2 ? ChatFormatting.GOLD : ChatFormatting.AQUA);
 
                 pPlayer.displayClientMessage(
-                        Component.literal("Blueprint: ").withStyle(ChatFormatting.YELLOW)
+                        Component.translatable("item.signbuilder.sign_blueprint").withStyle(ChatFormatting.YELLOW).append(": ")
                                 .append(Component.literal(sizeStr).withStyle(color))
                                 .append(Component.literal(" "))
                                 .append(Component.translatable(nextVert ? "gui.signbuilder.blueprint.vertical" : "gui.signbuilder.blueprint.horizontal")
@@ -291,7 +309,9 @@ public class SignBlueprintItem extends Item {
             if (tag.contains("WithBackplate")) withBackplate = tag.getBoolean("WithBackplate");
         }
 
-        if (tag != null && tag.getBoolean("IsGridMode")) {
+        if (tag != null && tag.getInt(ArchBlueprint.MODE) > 0) return ArchBlueprint.useOn(pContext, player, tag);
+
+        if (tag.getBoolean("IsGridMode")) {
             return useOnGrid(pContext, level, player, stack, tag, withBackplate);
         }
 
@@ -418,7 +438,11 @@ public class SignBlueprintItem extends Item {
         if (blocksPlaced > 0) {
             level.playSound(null, startPos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
             long[] posArray = placedPositions.stream().mapToLong(l -> l).toArray();
-            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> t.putLongArray("UndoHistory", posArray));
+            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> {
+                t.remove(ArchBlueprint.HISTORY);
+                t.remove("ArchPlacementDimension");
+                t.putLongArray("UndoHistory", posArray);
+            });
 
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.getServer() != null) {
                 if (size == 2) {
@@ -544,7 +568,7 @@ public class SignBlueprintItem extends Item {
         }
     }
 
-    private static Map<Item, Integer> getMissingMaterials(Player player, Map<Item, Integer> materials) {
+    static Map<Item, Integer> getMissingMaterials(Player player, Map<Item, Integer> materials) {
         Map<Item, Integer> missing = new LinkedHashMap<>();
         for (Map.Entry<Item, Integer> entry : materials.entrySet()) {
             int count = countItemInInventory(player, entry.getKey());
@@ -590,7 +614,7 @@ public class SignBlueprintItem extends Item {
         return representative;
     }
 
-    private void sendMissingMaterialsMessage(Player player, Map<Item, Integer> missing) {
+    static void sendMissingMaterialsMessage(Player player, Map<Item, Integer> missing) {
         MutableComponent msg = Component.translatable("message.signbuilder.blueprint.missing_materials")
                 .withStyle(ChatFormatting.RED)
                 .append(Component.literal(": ").withStyle(ChatFormatting.DARK_GRAY));
@@ -1107,7 +1131,11 @@ public class SignBlueprintItem extends Item {
         if (placedPositions.isEmpty()) return InteractionResult.FAIL;
         level.playSound(null, startPos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
         long[] posArray = placedPositions.stream().mapToLong(l -> l).toArray();
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> t.putLongArray("UndoHistory", posArray));
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> {
+                t.remove(ArchBlueprint.HISTORY);
+                t.remove("ArchPlacementDimension");
+                t.putLongArray("UndoHistory", posArray);
+            });
 
         if (!player.isCreative()) {
             stack.hurtAndBreak(1, player, pContext.getHand() == InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);

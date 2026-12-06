@@ -1497,6 +1497,35 @@ public class ModBlocks {
     public static final RegistrySupplier<Item> LCD_SCREEN_ITEM = BLOCK_ITEMS.register("lcd_screen",
             () -> new BlockItem(LCD_SCREEN.get(), new Item.Properties().useBlockDescriptionPrefix().setId(ResourceKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("signbuilder", "lcd_screen")))));
                     
+    public static final RegistrySupplier<Block> SIGNPOST = BLOCKS.register("signpost",
+            () -> new SignpostBlock(woodenSignProperties("signpost")));
+    public static final RegistrySupplier<Block> SIGNPOST_ARM = BLOCKS.register("signpost_arm",
+            () -> new SignpostArmBlock(woodenSignProperties("signpost_arm").dynamicShape(), false));
+    public static final RegistrySupplier<Block> LONG_SIGNPOST_ARM = BLOCKS.register("long_signpost_arm",
+            () -> new SignpostArmBlock(woodenSignProperties("long_signpost_arm").dynamicShape(), true));
+    public static final RegistrySupplier<Block> ARCH_PANEL = BLOCKS.register("arch_panel",
+            () -> new ArchPanelBlock(woodenSignProperties("arch_panel").dynamicShape()
+                    .lightLevel(state -> state.getValue(ArchPanelBlock.LIGHT) * 7)));
+
+    public static final RegistrySupplier<Item> SIGNPOST_ITEM = BLOCK_ITEMS.register("signpost",
+            () -> new BlockItem(SIGNPOST.get(), scenicSignItemProperties("signpost")));
+    public static final RegistrySupplier<Item> SIGNPOST_ARM_ITEM = BLOCK_ITEMS.register("signpost_arm",
+            () -> new com.boran.signbuilder.item.SignpostArmItem(SIGNPOST_ARM.get(), scenicSignItemProperties("signpost_arm"), false));
+    public static final RegistrySupplier<Item> LONG_SIGNPOST_ARM_ITEM = BLOCK_ITEMS.register("long_signpost_arm",
+            () -> new com.boran.signbuilder.item.SignpostArmItem(SIGNPOST_ARM.get(), scenicSignItemProperties("long_signpost_arm"), true));
+    public static final RegistrySupplier<Item> ARCH_PANEL_ITEM = BLOCK_ITEMS.register("arch_panel",
+            () -> new com.boran.signbuilder.item.ArchPanelItem(ARCH_PANEL.get(), scenicSignItemProperties("arch_panel")));
+
+    private static BlockBehaviour.Properties woodenSignProperties(String id) {
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()
+                .setId(ResourceKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("signbuilder", id)));
+    }
+
+    private static Item.Properties scenicSignItemProperties(String id) {
+        return new Item.Properties().useBlockDescriptionPrefix()
+                .setId(ResourceKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("signbuilder", id)));
+    }
+
     public static void register() {
         BLOCKS.register();
         BLOCK_ITEMS.register();

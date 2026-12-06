@@ -29,6 +29,9 @@ public class ModCreativeModeTabs {
                         safeAccept(output, ModItems.LETTER_CASE);
                         safeAccept(output, ModBlocks.SIGN_PRESS_ITEM);
                         safeAccept(output, ModBlocks.BACKPLATE_ITEM);
+                        safeAccept(output, ModBlocks.SIGNPOST_ITEM);
+                        safeAccept(output, ModBlocks.SIGNPOST_ARM_ITEM);
+                        safeAccept(output, ModBlocks.ARCH_PANEL_ITEM);
                         safeAccept(output, ModBlocks.LCD_SCREEN_ITEM);
                         safeAccept(output, ModItems.STORAGE_LINKER);
             

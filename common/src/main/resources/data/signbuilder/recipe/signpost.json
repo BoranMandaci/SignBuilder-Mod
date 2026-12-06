@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " S ",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "S": "minecraft:spruce_planks"
+  },
+  "result": {
+    "id": "signbuilder:signpost",
+    "count": 4
+  }
+}

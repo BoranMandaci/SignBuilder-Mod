@@ -18,6 +18,10 @@ public class ModMessages {
     public static final ResourceLocation HIGHLIGHT_CHESTS = ResourceLocation.fromNamespaceAndPath("signbuilder", "highlight_chests");
 
     public static void register() {
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignpostEditPacket.TYPE, SignpostEditPacket.STREAM_CODEC,
+                (packet, context) -> context.queue(() -> packet.handle(context)));
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, ArchBlueprintPacket.TYPE, ArchBlueprintPacket.STREAM_CODEC,
+                (packet, context) -> context.queue(() -> packet.handle(context)));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, BrushColorPacket.TYPE, BrushColorPacket.STREAM_CODEC, (payload, context) -> {
             context.queue(() -> payload.handle(context));
         });
