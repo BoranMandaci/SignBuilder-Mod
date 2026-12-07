@@ -459,9 +459,10 @@ public class LetterBlock extends Block implements EntityBlock {
                         plateShape = SignRotation.widenAlongTangent(plateShape, rotation, Math.sqrt(2.0));
                     }
                 }
+                double glassOffset = GlassSignMount.offset(level, pos, state);
                 return master.hasBackplate()
                         ? Shapes.or(glyphShape, plateShape, getBackGlyphShape(master, face, dir, rotationDelta, normalX, normalZ))
-                        : glyphShape;
+                        : glyphShape.move(dir.getStepX() * glassOffset, 0, dir.getStepZ() * glassOffset);
             }
         }
         return letterShape;
@@ -646,6 +647,7 @@ public class LetterBlock extends Block implements EntityBlock {
     }
 
     public static LetterBlockEntity findMaster(BlockGetter level, BlockPos pos, LetterBlockEntity entity) {
+        if (GlassSignMount.isPaneMount(level, pos, entity.getBlockState())) return entity;
         if (entity.getSize() > 1 && !entity.isDummy()) {
             return entity;
         }
@@ -1205,7 +1207,7 @@ public class LetterBlock extends Block implements EntityBlock {
             for (int dx = 0; dx < 3; dx++) {
                 BlockPos p = positions[idx];
                 BlockState s = level.getBlockState(p);
-                if (s.getBlock() != expectedBlock) return false;
+                if (s.getBlock() != expectedBlock || GlassSignMount.isPaneMount(level, p, s)) return false;
                 if (!s.hasProperty(FACE) || s.getValue(FACE) != commonFace) return false;
                 if (!s.hasProperty(FACING) || s.getValue(FACING) != mState00.getValue(FACING)) return false;
 
@@ -1371,7 +1373,7 @@ public class LetterBlock extends Block implements EntityBlock {
 
     private boolean isValidSingle(Level level, BlockPos pos, Block expectedBlock, int rotation) {
         BlockState state = level.getBlockState(pos);
-        if (state.getBlock() != expectedBlock) return false;
+        if (state.getBlock() != expectedBlock || GlassSignMount.isPaneMount(level, pos, state)) return false;
 
         BlockEntity be = level.getBlockEntity(pos);
         if (!(be instanceof LetterBlockEntity lbe)) return false;
@@ -1383,11 +1385,46 @@ public class LetterBlock extends Block implements EntityBlock {
         dummy.setMultiblockDummy(masterPos);
     }
 
+    public static void unlinkPaneAssembly(Level level, LetterBlockEntity part) {
+        if (level.isClientSide() || (part.getSize() <= 1 && !part.isDummy())) return;
+        if (part.getMasterPos() != null && !level.hasChunkAt(part.getMasterPos())) return;
+        LetterBlockEntity master = part.getEffectiveMaster();
+        if (master.getSize() <= 1) {
+            if (GlassSignMount.isPaneMount(level, part.getBlockPos(), part.getBlockState())) part.setMultiblockMaster(1);
+            return;
+        }
+        BlockPos anchor = master.getBlockPos();
+        BlockState state = master.getBlockState();
+        BlockPos[] group = master.getSize() == 3
+                ? get3x3BlockPositions(anchor, state, master.getFacingRotation())
+                : getBigBlockPositions(anchor, state, master.getFacingRotation());
+        boolean pane = false;
+        for (BlockPos pos : group) {
+            if (level.hasChunkAt(pos) && GlassSignMount.isPaneMount(level, pos, level.getBlockState(pos))) {
+                pane = true;
+                break;
+            }
+        }
+        if (!pane) return;
+        for (BlockPos pos : group) {
+            if (level.hasChunkAt(pos)
+                    && level.getChunkAt(pos).getBlockEntities().get(pos) instanceof LetterBlockEntity member
+                    && (member == master || anchor.equals(member.getMasterPos()))) {
+                member.setMultiblockMaster(1);
+            }
+        }
+    }
+
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide()) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof LetterBlockEntity rawLbe) {
+                unlinkPaneAssembly(level, rawLbe);
+                if (GlassSignMount.isPaneMount(level, pos, state)) {
+                    if (!player.isCreative()) spawnLetterDrops(level, pos, state, rawLbe, 1, 1, player.getMainHandItem());
+                    return super.playerWillDestroy(level, pos, state, player);
+                }
                 LetterBlockEntity master = findMaster(level, pos, rawLbe);
                 BlockPos mPos = master.getBlockPos();
                 BlockState mState = level.getBlockState(mPos);
@@ -1652,7 +1689,7 @@ public class LetterBlock extends Block implements EntityBlock {
 
     @Nullable
     private static BlockPos findUnmerged2x2Master(Level level, BlockPos pos, BlockState state, int rotation) {
-        if ((rotation & 1) != 0) return null;
+        if ((rotation & 1) != 0 || GlassSignMount.isPaneMount(level, pos, state)) return null;
 
         boolean wall = !state.hasProperty(FACE) || state.getValue(FACE) == AttachFace.WALL;
         int rightX = SignRotation.horizontalStepX(rotation, wall);
@@ -1670,6 +1707,7 @@ public class LetterBlock extends Block implements EntityBlock {
                 BlockState partState = level.getBlockState(position);
                 BlockEntity partEntity = level.getBlockEntity(position);
                 if (partState.getBlock() != state.getBlock()
+                        || GlassSignMount.isPaneMount(level, position, partState)
                         || !partState.hasProperty(FACE)
                         || partState.getValue(FACE) != state.getValue(FACE)
                         || !partState.hasProperty(FACING)
@@ -1692,6 +1730,11 @@ public class LetterBlock extends Block implements EntityBlock {
         if (!state.is(newState.getBlock())) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof LetterBlockEntity lbe) {
+                unlinkPaneAssembly(level, lbe);
+                if (GlassSignMount.isPaneMount(level, pos, state)) {
+                    super.onRemove(state, level, pos, newState, isMoving);
+                    return;
+                }
                 if (lbe.getSize() == 3) {
                     destroyAll9Blocks(level, pos, state, pos, lbe.getFacingRotation());
                 } else if (lbe.getSize() == 2) {

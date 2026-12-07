@@ -22,7 +22,7 @@ public final class SignBuilderUi {
     private static final int SURFACE = 0xFF19222D;
     private static final int HEADER = 0xFF242F3D;
     private static final int RECESSED = 0xFF101720;
-    private static final int BORDER = 0xFF405164;
+    static final int BORDER = 0xFF405164;
     private static final Pattern SEARCH_ACCENTS = Pattern.compile("\\p{M}+");
 
     private SignBuilderUi() {

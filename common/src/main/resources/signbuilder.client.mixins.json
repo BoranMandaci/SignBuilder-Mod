@@ -6,7 +6,8 @@
   "client": [
     "SignBreakParticlesMixin",
     "LetterCaseMouseActionsMixin",
-    "SignpostArmPickMixin"
+    "SignpostArmPickMixin",
+    "CoveredFloorGuideClientChunksMixin"
   ],
   "injectors": {
     "defaultRequire": 1

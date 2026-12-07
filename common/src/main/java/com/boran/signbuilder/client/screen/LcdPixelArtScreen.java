@@ -23,6 +23,7 @@ final class LcdPixelArtScreen extends Screen {
 
     private final Screen parent;
     private final Consumer<LcdPixelArt> apply;
+    private final boolean singleCanvas;
     private final int blocksWide;
     private final int blocksHigh;
     private final int stride;
@@ -41,23 +42,31 @@ final class LcdPixelArtScreen extends Screen {
     private int tileY;
 
     LcdPixelArtScreen(Screen parent, int width, int height, LcdPixelArt art, Consumer<LcdPixelArt> apply) {
-        super(Component.translatable("gui.signbuilder.lcd.workspace.art"));
+        this(parent, width, height, art, apply, false);
+    }
+
+    LcdPixelArtScreen(Screen parent, int width, int height, LcdPixelArt art, Consumer<LcdPixelArt> apply, boolean singleCanvas) {
+        super(Component.translatable(singleCanvas ? "gui.signbuilder.storefront.draw_logo" : "gui.signbuilder.lcd.workspace.art"));
+        this.singleCanvas = singleCanvas;
         this.parent = parent;
         this.apply = apply;
         blocksWide = Math.clamp(width, 1, LcdPixelArt.MAX_BLOCKS);
         blocksHigh = Math.clamp(height, 1, LcdPixelArt.MAX_BLOCKS);
         pixels = art.copyPixels(blocksWide, blocksHigh);
         stride = blocksWide * TILE;
-        cell = Math.clamp(Math.min(CANVAS_WIDTH / stride, CANVAS_HEIGHT / (blocksHigh * TILE)), 3, 10);
+        int canvasHeight = CANVAS_HEIGHT + logoCanvasExtraHeight();
+        cell = Math.clamp(Math.min(CANVAS_WIDTH / stride, canvasHeight / (blocksHigh * TILE)), singleCanvas ? 1 : 3, 10);
         columns = Math.min(blocksWide, CANVAS_WIDTH / (TILE * cell));
-        rows = Math.min(blocksHigh, CANVAS_HEIGHT / (TILE * cell));
+        rows = Math.min(blocksHigh, canvasHeight / (TILE * cell));
         canvasX = 10 + (CANVAS_WIDTH - columns * TILE * cell) / 2;
-        canvasY = 33 + (CANVAS_HEIGHT - rows * TILE * cell) / 2;
+        canvasY = 33 + (canvasHeight - rows * TILE * cell) / 2;
     }
+
+    private int logoCanvasExtraHeight() { return singleCanvas ? 32 : 0; }
 
     @Override
     protected void init() {
-        viewport = SignBuilderUi.Viewport.fit(width, height, PANEL_WIDTH, PANEL_HEIGHT);
+        viewport = SignBuilderUi.Viewport.fit(width, height, PANEL_WIDTH, PANEL_HEIGHT + logoCanvasExtraHeight());
         for (DyeColor dye : DyeColor.values()) addRenderableWidget(new Swatch(dye));
         addRenderableWidget(new EraserButton());
         button(245, 130, 114, KEY + "custom_color", () ->
@@ -74,8 +83,9 @@ final class LcdPixelArtScreen extends Screen {
             arrow(185, "^", () -> scroll(0, -1));
             arrow(210, "v", () -> scroll(0, 1));
         }
-        button(10, 219, 169, "gui.signbuilder.lcd.cancel", this::onClose);
-        button(190, 219, 169, "gui.signbuilder.color_picker.done", () -> {
+        int controlsY = 219 + logoCanvasExtraHeight();
+        button(10, controlsY, 169, "gui.signbuilder.lcd.cancel", this::onClose);
+        button(190, controlsY, 169, "gui.signbuilder.color_picker.done", () -> {
             apply.accept(drawing());
             onClose();
         });
@@ -190,7 +200,7 @@ final class LcdPixelArtScreen extends Screen {
         try {
             int x = (int) Math.floor(viewport.x(mouseX));
             int y = (int) Math.floor(viewport.y(mouseY));
-            SignBuilderUi.drawPanel(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+            SignBuilderUi.drawPanel(graphics, 0, 0, PANEL_WIDTH, PANEL_HEIGHT + logoCanvasExtraHeight());
             SignBuilderUi.drawNativeHeader(graphics, font, 1, 1, PANEL_WIDTH - 2, 24, title,
                     Component.literal((blocksWide * TILE) + " x " + (blocksHigh * TILE)), SignBuilderUi.SCREEN_ACCENT);
             drawCanvas(graphics, x, y);
@@ -233,7 +243,10 @@ final class LcdPixelArtScreen extends Screen {
                 graphics.fill(x, y, x + cell, y + cell, ink);
             }
         }
-        for (int row = 0; row < rows; row++) {
+        if (singleCanvas) {
+            graphics.renderOutline(canvasX - 1, canvasY - 1, w * cell + 2, h * cell + 2, 0xFF8499AD);
+        }
+        for (int row = 0; !singleCanvas && row < rows; row++) {
             for (int col = 0; col < columns; col++) {
                 int x = canvasX + col * TILE * cell;
                 int y = canvasY + row * TILE * cell;

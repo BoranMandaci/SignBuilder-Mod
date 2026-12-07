@@ -556,6 +556,13 @@ public class GridSignBlockEntity extends BlockEntity {
         if (level.isClientSide()) {
             return;
         }
+        if ((level.getGameTime() & 15L) == 0 && com.boran.signbuilder.block.GlassSignMount.isPaneMount(level, pos, state)) {
+            var face = state.getValue(com.boran.signbuilder.block.GridSignBlock.FACING);
+            var pane = level.getBlockState(pos.relative(face.getOpposite()));
+            if (pane.getValue(net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(face))) {
+                state.updateNeighbourShapes(level, pos, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
+        }
         if (entity.getWrenchMode() == 0 || entity.getWrenchMode() == 10) {
             int expectedMode = entity.getEmittedLightMode();
             if (state.hasProperty(GridSignBlock.LIGHT_MODE) && state.getValue(GridSignBlock.LIGHT_MODE) != expectedMode) {

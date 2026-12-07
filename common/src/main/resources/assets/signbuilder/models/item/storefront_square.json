@@ -1,0 +1,17 @@
+{
+  "parent": "signbuilder:block/storefront_square",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        215,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    }
+  }
+}

@@ -11,6 +11,19 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 public class ClientHooks {
+    public static com.boran.signbuilder.block.entity.FloorGuideEntity coveredFloorGuide(
+            net.minecraft.world.level.Level level, BlockPos pos) {
+        if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel client)) return null;
+        return com.boran.signbuilder.client.render.CoveredFloorGuideRenderer.lookup(client, pos);
+    }
+    public static void openFloorGuide(com.boran.signbuilder.block.entity.FloorGuideEntity guide) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FloorGuideScreen(guide));
+    }
+
+    public static void openStorefrontSign(com.boran.signbuilder.block.entity.StorefrontSignEntity sign, boolean rear) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.StorefrontSignScreen(sign, rear));
+    }
+
     public static void openBlueprintScreen(String text) {
         Minecraft mc = Minecraft.getInstance();
         BlueprintScreen blueprint = new BlueprintScreen(text);

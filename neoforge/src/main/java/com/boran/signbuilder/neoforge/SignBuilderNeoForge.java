@@ -38,6 +38,8 @@ public class SignBuilderNeoForge {
     }
 
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.FLOOR_GUIDE.get(), com.boran.signbuilder.client.render.FloorGuideRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.STOREFRONT_SIGN.get(), com.boran.signbuilder.client.render.StorefrontSignRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LETTER_BLOCK_ENTITY.get(), LetterBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.GRID_SIGN_BLOCK_ENTITY.get(), com.boran.signbuilder.client.render.GridSignBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LCD_SCREEN_BLOCK_ENTITY.get(), com.boran.signbuilder.client.render.LcdScreenBlockEntityRenderer::new);
@@ -51,6 +53,8 @@ public class SignBuilderNeoForge {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             ArchitecturalSignRenderer.renderWorld(Minecraft.getInstance().level, event.getPoseStack(),
                     event.getCamera(), event.getFrustum());
+            com.boran.signbuilder.client.render.CoveredFloorGuideRenderer.render(Minecraft.getInstance().level,
+                    event.getPoseStack(), event.getCamera(), event.getFrustum());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             BlueprintPreviewRenderer.render(event.getPoseStack());
             com.boran.signbuilder.client.render.GridPreviewRenderer.render(event.getPoseStack());

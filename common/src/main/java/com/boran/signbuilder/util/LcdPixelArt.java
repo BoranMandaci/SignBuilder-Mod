@@ -32,6 +32,9 @@ public final class LcdPixelArt {
         hasInk = ink;
     }
 
+    public int blocksWide() { return blocksWide; }
+    public int blocksHigh() { return blocksHigh; }
+
     public boolean isEmpty() {
         return !hasInk;
     }

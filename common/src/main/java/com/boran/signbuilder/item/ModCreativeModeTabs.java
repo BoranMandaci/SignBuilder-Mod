@@ -32,6 +32,8 @@ public class ModCreativeModeTabs {
                         safeAccept(output, ModBlocks.SIGNPOST_ITEM);
                         safeAccept(output, ModBlocks.SIGNPOST_ARM_ITEM);
                         safeAccept(output, ModBlocks.ARCH_PANEL_ITEM);
+                        safeAccept(output, ModBlocks.FLOOR_GUIDE_ITEM);
+                        safeAccept(output, ModBlocks.STOREFRONT_ROUND_ITEM);
                         safeAccept(output, ModBlocks.LCD_SCREEN_ITEM);
                         safeAccept(output, ModItems.STORAGE_LINKER);
             

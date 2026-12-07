@@ -31,6 +31,12 @@ public class GridSignBlockEntityRenderer implements BlockEntityRenderer<GridSign
         if (cache == null) return;
 
         poseStack.pushPose();
+        if (!cache.hasBackplate) {
+            var state = entity.getBlockState();
+            var facing = state.getValue(com.boran.signbuilder.block.GridSignBlock.FACING);
+            double offset = com.boran.signbuilder.block.GlassSignMount.offset(entity.getLevel(), entity.getBlockPos(), state);
+            poseStack.translate(facing.getStepX() * offset, 0, facing.getStepZ() * offset);
+        }
         if (cache.rotationDegrees != 0) {
             poseStack.translate(0.5, 0.0, 0.5);
             poseStack.mulPose(Axis.YP.rotationDegrees(cache.rotationDegrees));

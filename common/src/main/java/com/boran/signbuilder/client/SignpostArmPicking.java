@@ -2,6 +2,9 @@ package com.boran.signbuilder.client;
 
 import com.boran.signbuilder.block.SignpostArmBlock;
 import com.boran.signbuilder.block.ArchPanelBlock;
+import com.boran.signbuilder.block.GlassSignMount;
+import com.boran.signbuilder.block.GridSignBlock;
+import com.boran.signbuilder.block.LetterBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -56,7 +59,9 @@ public final class SignpostArmPicking {
             if (!entity.level().hasChunkAt(pos)) return;
             var state = entity.level().getBlockState(pos);
             if (!(state.getBlock() instanceof ArchPanelBlock)
-                    && (archOnly || !(state.getBlock() instanceof SignpostArmBlock))) return;
+                    && (archOnly || !(state.getBlock() instanceof SignpostArmBlock)
+                    && !((state.getBlock() instanceof LetterBlock || state.getBlock() instanceof GridSignBlock)
+                    && GlassSignMount.offset(entity.level(), pos, state) != 0))) return;
             if (!checked.add(pos)) return;
             BlockHitResult hit = state.getShape(entity.level(), pos, CollisionContext.of(entity)).clip(start, end, pos);
             if (hit == null) return;

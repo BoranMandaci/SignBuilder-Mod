@@ -114,6 +114,9 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
         }
 
         int backOffset = GridSignBlock.getBackOffset(this.gridSize);
+        if (targetState.getBlock() instanceof GridSignBlock && serverIsBack
+                && level.getBlockEntity(pos) instanceof GridSignBlockEntity grid && !grid.hasBackplate()
+                && com.boran.signbuilder.block.GlassSignMount.isMounted(level, pos, targetState)) return;
         if (serverIsBack && !GridSignBlock.isBackIndex(targetIndex, this.gridSize)) {
             targetIndex += backOffset;
         } else if (!serverIsBack && GridSignBlock.isBackIndex(targetIndex, this.gridSize)) {
@@ -218,6 +221,7 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
                 }
             } else {
                 if (face == Direction.UP || face == Direction.DOWN) return;
+                if (!com.boran.signbuilder.block.GlassSignMount.acceptsFace(targetState, face)) return;
                 targetPos = pos.relative(face);
                 if (!level.getBlockState(targetPos).canBeReplaced()) return;
             }

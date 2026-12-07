@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " P ",
+    "IPI",
+    " P "
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "signbuilder:storefront_round",
+    "count": 1
+  }
+}

@@ -129,7 +129,14 @@ public class GridPreviewRenderer {
             pos = pos.relative(gridHit.face());
         }
 
+        boolean hasPlate = targetState.getBlock() instanceof GridSignBlock
+                ? mc.level.getBlockEntity(basePos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity grid && grid.hasBackplate()
+                : isBackplate;
         poseStack.translate(pos.getX() - camX, pos.getY() - camY, pos.getZ() - camZ);
+        if (!hasPlate) {
+            double offset = com.boran.signbuilder.block.GlassSignMount.offset(mc.level, pos, letterState);
+            poseStack.translate(facing.getStepX() * offset, 0, facing.getStepZ() * offset);
+        }
         
         int rotationDegrees = com.boran.signbuilder.block.SignRotation.deltaDegrees(facingRotation, facing);
         if (rotationDegrees != 0) {
@@ -154,7 +161,6 @@ public class GridPreviewRenderer {
 
         poseStack.translate(offsets.x, offsets.y, offsets.z);
 
-        boolean hasPlate = isBackplate || (targetState.getBlock() instanceof GridSignBlock && mc.level.getBlockEntity(basePos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gbe && gbe.hasBackplate());
         if (hasPlate) {
             org.joml.Vector3f cl = com.boran.signbuilder.client.grid.GridOffsetHelper.getClearance(attachFace, effectiveFacing, true);
             poseStack.translate(cl.x, cl.y, cl.z);

@@ -18,6 +18,15 @@ public class ModMessages {
     public static final ResourceLocation HIGHLIGHT_CHESTS = ResourceLocation.fromNamespaceAndPath("signbuilder", "highlight_chests");
 
     public static void register() {
+        EnvExecutor.runInEnv(Env.SERVER, () -> () ->
+                NetworkManager.registerS2CPayloadType(CoveredFloorGuidePacket.TYPE, CoveredFloorGuidePacket.CODEC));
+        EnvExecutor.runInEnv(Env.CLIENT, () -> () ->
+                NetworkManager.registerReceiver(NetworkManager.Side.S2C, CoveredFloorGuidePacket.TYPE,
+                        CoveredFloorGuidePacket.CODEC, (packet, context) -> context.queue(() -> packet.handle(context))));
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.Guide.TYPE, SignDisplayPackets.Guide.CODEC,
+                (packet, context) -> context.queue(() -> packet.handle(context)));
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.Storefront.TYPE, SignDisplayPackets.Storefront.CODEC,
+                (packet, context) -> context.queue(() -> packet.handle(context)));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignpostEditPacket.TYPE, SignpostEditPacket.STREAM_CODEC,
                 (packet, context) -> context.queue(() -> packet.handle(context)));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, ArchBlueprintPacket.TYPE, ArchBlueprintPacket.STREAM_CODEC,

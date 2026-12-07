@@ -57,6 +57,13 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("arch_panel", () ->
                     new BlockEntityType<>(ArchPanelEntity::new, Set.of(ModBlocks.ARCH_PANEL.get())));
 
+    public static final RegistrySupplier<BlockEntityType<FloorGuideEntity>> FLOOR_GUIDE =
+            BLOCK_ENTITIES.register("floor_guide", () -> new BlockEntityType<>(FloorGuideEntity::new, Set.of(ModBlocks.FLOOR_GUIDE.get())));
+
+    public static final RegistrySupplier<BlockEntityType<StorefrontSignEntity>> STOREFRONT_SIGN =
+            BLOCK_ENTITIES.register("storefront_sign", () -> new BlockEntityType<>(StorefrontSignEntity::new,
+                    Set.of(ModBlocks.STOREFRONT_ROUND.get(), ModBlocks.STOREFRONT_SQUARE.get(), ModBlocks.STOREFRONT_RECTANGLE.get())));
+
     public static void register() {
         BLOCK_ENTITIES.register();
     }

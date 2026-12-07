@@ -933,6 +933,9 @@ public class LetterBlockEntity extends BlockEntity {
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, LetterBlockEntity entity) {
+        if (entity.getSize() > 1 && (level.getGameTime() & 15L) == 0) {
+            LetterBlock.unlinkPaneAssembly(level, entity);
+        }
         if (entity.isDummy()) {
             return;
         }

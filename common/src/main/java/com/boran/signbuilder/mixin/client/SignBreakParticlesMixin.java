@@ -32,7 +32,9 @@ abstract class SignBreakParticlesMixin {
     @Inject(method = "destroy", at = @At("HEAD"), cancellable = true)
     private void signbuilder$limitSignBreakParticles(BlockPos pos, BlockState state, CallbackInfo callback) {
         boolean architectural = state.getBlock() instanceof ArchPanelBlock || state.getBlock() instanceof SignpostBlock
-                || state.getBlock() instanceof SignpostArmBlock;
+                || state.getBlock() instanceof SignpostArmBlock
+                || state.getBlock() instanceof com.boran.signbuilder.block.FloorGuideBlock
+                || state.getBlock() instanceof com.boran.signbuilder.block.StorefrontSignBlock;
         if (!architectural && !(state.getBlock() instanceof LetterBlock || state.getBlock() instanceof BackplateBlock
                 || state.getBlock() instanceof GridSignBlock)) return;
         callback.cancel();

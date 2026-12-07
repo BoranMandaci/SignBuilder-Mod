@@ -59,6 +59,10 @@ public class ModBlocks {
     public static BlockState getStandardPlacementState(BlockPlaceContext context, BlockState defaultState) {
         Direction clickedFace = context.getClickedFace();
         BlockState state = defaultState;
+        if (state.getBlock() instanceof LetterBlock
+                && !GlassSignMount.acceptsFace(context.getLevel().getBlockState(context.getClickedPos().relative(clickedFace.getOpposite())), clickedFace)) {
+            return null;
+        }
 
         net.minecraft.world.item.component.BlockItemStateProperties stateProps = context.getItemInHand().get(net.minecraft.core.component.DataComponents.BLOCK_STATE);
         if (stateProps != null && state.hasProperty(LetterBlock.MATERIAL)) {
@@ -1473,6 +1477,7 @@ public class ModBlocks {
                     .strength(0.8f)
                     .sound(net.minecraft.world.level.block.SoundType.STONE)
                     .noOcclusion()
+                    .dynamicShape()
                     .isValidSpawn((s, l, p, e) -> false)
                     .lightLevel(state -> {
                         if (!state.hasProperty(com.boran.signbuilder.block.GridSignBlock.LIGHT_MODE)) return 0;
@@ -1515,6 +1520,82 @@ public class ModBlocks {
             () -> new com.boran.signbuilder.item.SignpostArmItem(SIGNPOST_ARM.get(), scenicSignItemProperties("long_signpost_arm"), true));
     public static final RegistrySupplier<Item> ARCH_PANEL_ITEM = BLOCK_ITEMS.register("arch_panel",
             () -> new com.boran.signbuilder.item.ArchPanelItem(ARCH_PANEL.get(), scenicSignItemProperties("arch_panel")));
+
+    public static final RegistrySupplier<Block> FLOOR_GUIDE = BLOCKS.register("floor_guide",
+            () -> new FloorGuideBlock(BlockBehaviour.Properties.of().strength(0.15F).sound(net.minecraft.world.level.block.SoundType.WOOL)
+                    .noCollission().setId(ResourceKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("signbuilder", "floor_guide")))));
+    public static final RegistrySupplier<Block> STOREFRONT_ROUND = registerStorefront("storefront_round", StorefrontSignBlock.Kind.ROUND);
+    // Retain the old IDs for worlds and inventories created before shape selection was added.
+    public static final RegistrySupplier<Block> STOREFRONT_SQUARE = registerStorefront("storefront_square", StorefrontSignBlock.Kind.SQUARE);
+    public static final RegistrySupplier<Block> STOREFRONT_RECTANGLE = registerStorefront("storefront_rectangle", StorefrontSignBlock.Kind.RECTANGLE);
+
+    public static final RegistrySupplier<Item> FLOOR_GUIDE_ITEM = BLOCK_ITEMS.register("floor_guide",
+            () -> new BlockItem(FLOOR_GUIDE.get(), scenicSignItemProperties("floor_guide")) {
+                @Override
+                public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+                    var level = context.getLevel();
+                    var pos = context.getClickedPos();
+                    if (!level.getBlockState(pos).is(getBlock())) return super.useOn(context);
+                    var player = context.getPlayer();
+                    if (player == null || !player.mayBuild() || !level.mayInteract(player, pos)
+                            || !(level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.FloorGuideEntity guide)) {
+                        return net.minecraft.world.InteractionResult.FAIL;
+                    }
+                    boolean remove = player.isShiftKeyDown();
+                    int next = guide.laneCount() + (remove ? -1 : 1);
+                    if (next < 1 || next > com.boran.signbuilder.block.entity.FloorGuideEntity.MAX_LANES) {
+                        return net.minecraft.world.InteractionResult.CONSUME;
+                    }
+                    if (!level.isClientSide()) {
+                        guide.adjustLaneCount(remove ? -1 : 1);
+                        var sound = level.getBlockState(pos).getSoundType();
+                        level.playSound(null, pos, remove ? sound.getBreakSound() : sound.getPlaceSound(),
+                                net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1F) / 2F, sound.getPitch() * 0.8F);
+                    }
+                    return net.minecraft.world.InteractionResult.SUCCESS;
+                }
+
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, Item.TooltipContext context,
+                        java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+                    super.appendHoverText(stack, context, lines, flag);
+                    lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.edit")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                    lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.add_lane")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                    lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.remove_lane")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                }
+            });
+    public static final RegistrySupplier<Item> STOREFRONT_ROUND_ITEM = registerStorefrontItem("storefront_round", STOREFRONT_ROUND);
+    public static final RegistrySupplier<Item> STOREFRONT_SQUARE_ITEM = registerStorefrontItem("storefront_square", STOREFRONT_SQUARE);
+    public static final RegistrySupplier<Item> STOREFRONT_RECTANGLE_ITEM = registerStorefrontItem("storefront_rectangle", STOREFRONT_RECTANGLE);
+
+    private static RegistrySupplier<Block> registerStorefront(String id, StorefrontSignBlock.Kind kind) {
+        return BLOCKS.register(id, () -> new StorefrontSignBlock(woodenSignProperties(id).dynamicShape(), kind));
+    }
+
+    private static RegistrySupplier<Item> registerStorefrontItem(String id, RegistrySupplier<Block> block) {
+        return BLOCK_ITEMS.register(id, () -> new BlockItem(block.get(), scenicSignItemProperties(id)) {
+            @Override
+            public void appendHoverText(net.minecraft.world.item.ItemStack stack, Item.TooltipContext context,
+                    java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+                super.appendHoverText(stack, context, lines, flag);
+                lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.storefront.placement")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+
+            @Override
+            protected BlockState getPlacementState(BlockPlaceContext context) {
+                BlockState original = super.getPlacementState(context);
+                if (original == null || block == STOREFRONT_ROUND) return original;
+                return STOREFRONT_ROUND.get().defaultBlockState()
+                        .setValue(StorefrontSignBlock.FACING, original.getValue(StorefrontSignBlock.FACING))
+                        .setValue(StorefrontSignBlock.HANGING, original.getValue(StorefrontSignBlock.HANGING))
+                        .setValue(StorefrontSignBlock.KIND, original.getValue(StorefrontSignBlock.KIND));
+            }
+        });
+    }
 
     private static BlockBehaviour.Properties woodenSignProperties(String id) {
         return BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()

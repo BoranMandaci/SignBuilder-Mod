@@ -4,6 +4,9 @@
     "signbuilder:signpost",
     "signbuilder:signpost_arm",
     "signbuilder:long_signpost_arm",
-    "signbuilder:arch_panel"
+    "signbuilder:arch_panel",
+    "signbuilder:storefront_round",
+    "signbuilder:storefront_square",
+    "signbuilder:storefront_rectangle"
   ]
 }

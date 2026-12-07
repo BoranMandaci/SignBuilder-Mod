@@ -237,7 +237,7 @@ public class GridSignBlock extends Block implements EntityBlock {
 
 
 
-        return switch (facing) {
+        VoxelShape wall = switch (facing) {
 
             case NORTH -> WALL_NORTH;
 
@@ -250,10 +250,18 @@ public class GridSignBlock extends Block implements EntityBlock {
             default -> WALL_NORTH;
 
         };
+        double glassOffset = GlassSignMount.offset(level, pos, state);
+        return wall.move(facing.getStepX() * glassOffset, 0, facing.getStepZ() * glassOffset);
 
     }
 
 
+
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        if (GlassSignMount.isPaneMount(level, pos, state)) return Shapes.empty();
+        return super.getBlockSupportShape(state, level, pos);
+    }
 
     public record GridHitRay(double u, double v, boolean isBack) {}
 

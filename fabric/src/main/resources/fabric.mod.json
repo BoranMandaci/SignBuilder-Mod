@@ -16,7 +16,8 @@
   "icon": "assets/signbuilder/icon.png",
   "environment": "*",
   "mixins": [
-    "signbuilder.client.mixins.json"
+    "signbuilder.client.mixins.json",
+    "signbuilder.mixins.json"
   ],
   "entrypoints": {
     "main": [

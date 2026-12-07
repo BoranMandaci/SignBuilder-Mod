@@ -124,6 +124,10 @@ public class LetterBlockEntityRenderer implements BlockEntityRenderer<LetterBloc
         }
 
         poseStack.pushPose();
+        if (cache.size == 1 && !cache.hasBackplate) {
+            double offset = com.boran.signbuilder.block.GlassSignMount.offset(entity.getLevel(), entity.getBlockPos(), cache.state);
+            poseStack.translate(cache.facing.getStepX() * offset, 0, cache.facing.getStepZ() * offset);
+        }
         applyRotation(poseStack, cache.state, entity, cache.size <= 1);
         poseStack.translate(cache.offsetX, 0.0, cache.offsetZ);
         if (cache.size > 1) poseStack.scale((float) cache.modelScale, (float) cache.modelScale, (float) cache.modelScale);

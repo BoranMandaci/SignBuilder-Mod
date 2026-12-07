@@ -24,6 +24,8 @@ public class SignBuilderFabricClient implements ClientModInitializer {
 
         BlockEntityRendererRegistry.register(ModBlockEntities.LETTER_BLOCK_ENTITY.get(), LetterBlockEntityRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.GRID_SIGN_BLOCK_ENTITY.get(), GridSignBlockEntityRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlockEntities.FLOOR_GUIDE.get(), com.boran.signbuilder.client.render.FloorGuideRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlockEntities.STOREFRONT_SIGN.get(), com.boran.signbuilder.client.render.StorefrontSignRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.LCD_SCREEN_BLOCK_ENTITY.get(), com.boran.signbuilder.client.render.LcdScreenBlockEntityRenderer::new);
 
         for (var blockSupplier : ModBlocks.ALL_SIGN_BLOCKS) {
@@ -33,8 +35,11 @@ public class SignBuilderFabricClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.GRID_SIGN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.LCD_SCREEN.get(), RenderType.cutout());
 
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> ArchitecturalSignRenderer.renderWorld(
-                context.world(), context.matrixStack(), context.camera(), context.frustum()));
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            ArchitecturalSignRenderer.renderWorld(context.world(), context.matrixStack(), context.camera(), context.frustum());
+            com.boran.signbuilder.client.render.CoveredFloorGuideRenderer.render(
+                    context.world(), context.matrixStack(), context.camera(), context.frustum());
+        });
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
             BlueprintPreviewRenderer.render(context.matrixStack());
             com.boran.signbuilder.client.render.GridPreviewRenderer.render(context.matrixStack());

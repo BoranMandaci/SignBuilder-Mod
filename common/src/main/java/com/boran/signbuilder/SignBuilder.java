@@ -44,6 +44,8 @@ public class SignBuilder {
         ModCreativeModeTabs.register();
 
         ModMessages.register();
+        dev.architectury.event.events.common.TickEvent.SERVER_LEVEL_POST.register(
+                com.boran.signbuilder.block.entity.CoveredFloorGuides::restore);
 
         BlockEvent.BREAK.register((level, pos, state, player, xp) -> {
             if (!level.isClientSide() && state.getBlock() instanceof LcdScreenBlock) {

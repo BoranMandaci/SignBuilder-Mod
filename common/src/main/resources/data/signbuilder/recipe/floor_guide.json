@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "WWW"
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "id": "signbuilder:floor_guide",
+    "count": 8
+  }
+}
