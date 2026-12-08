@@ -48,12 +48,16 @@ public final class FloorGuideRenderer implements BlockEntityRenderer<FloorGuideE
 
     private void renderLayout(FloorGuideEntity guide, FloorGuideEntity.Lane[] drafts, int count, PoseStack stack,
                               MultiBufferSource source, int light, int overlay) {
+        var support = guide.surface();
+        Direction uphill = support.uphill();
+        Direction.Axis axis = guide.axis();
+        if (guide.isSurfaceMounted() && support.lowEdge() == 0) return;
         for (int index = 0; index < count; index++) {
             var lane = drafts == null ? guide.lane(index) : drafts[index];
             List<Link> links = drafts == null ? guide.links(index) : guide.links(index, drafts, count);
             float offset = (index - (count - 1) / 2F) * FloorGuideEntity.LANE_SPACING;
-            Point anchor = new Point(0.5F + (guide.axis() == Direction.Axis.Z ? offset : 0),
-                    0.5F + (guide.axis() == Direction.Axis.X ? offset : 0));
+            Point anchor = new Point(0.5F + (axis == Direction.Axis.Z ? offset : 0),
+                    0.5F + (axis == Direction.Axis.X ? offset : 0));
             boolean vertical = links.stream().anyMatch(link -> link.side().getAxis() == Direction.Axis.Z);
             boolean horizontal = links.stream().anyMatch(link -> link.side().getAxis() == Direction.Axis.X);
             boolean bend = vertical && horizontal && links.size() == 2;
@@ -70,33 +74,62 @@ public final class FloorGuideRenderer implements BlockEntityRenderer<FloorGuideE
             var pose = stack.last();
             for (Link link : links) {
                 Point edge = edge(link);
+                float height = surface + support.edge(link.side()) * 0.5F;
+                if (link.stepDown() > 0) {
+                    riser(pose, paint, edge, link.side(), height, height - link.stepDown() * 0.5F, lane.lineColor(), light, overlay);
+                }
                 Point inset = bend ? anchor : new Point(edge.x - link.side().getStepX() * 0.19F, edge.z - link.side().getStepZ() * 0.19F);
                 Point elbow = bend ? anchor : new Point(anchor.x + link.side().getStepX() * 0.12F, anchor.z + link.side().getStepZ() * 0.12F);
-                ribbon(pose, paint, edge, inset, surface, lane.lineColor(), light, overlay);
-                ribbon(pose, paint, inset, elbow, surface, lane.lineColor(), light, overlay);
-                ribbon(pose, paint, elbow, anchor, surface, lane.lineColor(), light, overlay);
+                ribbon(pose, paint, edge, inset, height, lane.lineColor(), light, overlay);
+                ribbon(pose, paint, inset, elbow, height, lane.lineColor(), light, overlay);
+                ribbon(pose, paint, elbow, anchor, height, lane.lineColor(), light, overlay);
                 if (!bend && Math.abs(edge.x - anchor.x) > 0.001F && Math.abs(edge.z - anchor.z) > 0.001F) {
-                    fillJoint(pose, paint, inset, surface, lane.lineColor(), light, overlay);
-                    fillJoint(pose, paint, elbow, surface, lane.lineColor(), light, overlay);
+                    fillJoint(pose, paint, inset, height, lane.lineColor(), light, overlay);
+                    fillJoint(pose, paint, elbow, height, lane.lineColor(), light, overlay);
                 }
             }
-            horizontal(pose, paint, anchor.x - HALF, anchor.z - HALF, anchor.x + HALF, anchor.z + HALF,
-                    surface, lane.lineColor(), light, overlay);
+            if (uphill == null) {
+                horizontal(pose, paint, anchor.x - HALF, anchor.z - HALF, anchor.x + HALF, anchor.z + HALF,
+                        surface + support.lowEdge() * 0.5F, lane.lineColor(), light, overlay);
+            } else if (links.size() == 2) {
+                riser(pose, paint, anchor, uphill.getOpposite(), surface + 1, surface + 0.5F, lane.lineColor(), light, overlay);
+            }
 
             Component label = SignpostSymbols.label(lane.text(), lane.mark(), Arrow.NONE, false, false);
             if (font.width(label) > 0) {
                 Direction facing = count > 1 ? lane.direction().getClockWise() : lane.direction();
-                float maxWidth = bend ? 0.23F : count == 1 || lane.direction().getAxis() == guide.axis() ? 0.58F : 0.23F;
-                text(stack, source, anchor, facing, surface, label, lane.textColor(), maxWidth, light);
+                float maxWidth = bend ? 0.23F : count == 1 || lane.direction().getAxis() == axis ? 0.58F : 0.23F;
+                Point labelPosition = anchor;
+                float labelHeight = surface + support.lowEdge() * 0.5F;
+                if (uphill != null) {
+                    Direction tread = links.getFirst().side();
+                    if (links.size() == 2) tread = uphill;
+                    labelPosition = new Point(anchor.x + tread.getStepX() * 0.24F, anchor.z + tread.getStepZ() * 0.24F);
+                    labelHeight = surface + support.edge(tread) * 0.5F;
+                    maxWidth = 0.23F;
+                }
+                text(stack, source, labelPosition, facing, labelHeight, label, lane.textColor(), maxWidth, light);
             }
             for (Link link : links) {
                 Direction side = link.side();
                 if ((lane.arrows() & FloorGuideEntity.bit(side)) == 0) continue;
                 Point end = edge(link);
                 Point arrow = new Point(end.x - side.getStepX() * 0.115F, end.z - side.getStepZ() * 0.115F);
-                text(stack, source, arrow, side, surface, SignpostSymbols.icon(Arrow.STRAIGHT, false), lane.textColor(), 0.115F, light);
+                float height = surface + support.edge(side) * 0.5F;
+                text(stack, source, arrow, side, height, SignpostSymbols.icon(Arrow.STRAIGHT, false), lane.textColor(), 0.115F, light);
             }
         }
+    }
+
+    private static void riser(PoseStack.Pose pose, VertexConsumer paint, Point edge, Direction out,
+                              float top, float bottom, int color, int light, int overlay) {
+        float nx = out.getStepX(), nz = out.getStepZ();
+        float x = edge.x + nx * 0.003F, z = edge.z + nz * 0.003F;
+        float dx = -nz * HALF, dz = nx * HALF;
+        vertex(pose, paint, x - dx, top, z - dz, 0, 0, color, light, overlay, nx, 0, nz);
+        vertex(pose, paint, x + dx, top, z + dz, 1, 0, color, light, overlay, nx, 0, nz);
+        vertex(pose, paint, x + dx, bottom, z + dz, 1, 1, color, light, overlay, nx, 0, nz);
+        vertex(pose, paint, x - dx, bottom, z - dz, 0, 1, color, light, overlay, nx, 0, nz);
     }
 
     private static Point edge(Link link) {

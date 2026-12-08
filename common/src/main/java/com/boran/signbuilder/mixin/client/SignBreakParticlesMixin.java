@@ -34,6 +34,7 @@ abstract class SignBreakParticlesMixin {
         boolean architectural = state.getBlock() instanceof ArchPanelBlock || state.getBlock() instanceof SignpostBlock
                 || state.getBlock() instanceof SignpostArmBlock
                 || state.getBlock() instanceof com.boran.signbuilder.block.FloorGuideBlock
+                || state.getBlock() instanceof com.boran.signbuilder.block.FacilityDirectoryBlock
                 || state.getBlock() instanceof com.boran.signbuilder.block.StorefrontSignBlock;
         if (!architectural && !(state.getBlock() instanceof LetterBlock || state.getBlock() instanceof BackplateBlock
                 || state.getBlock() instanceof GridSignBlock)) return;

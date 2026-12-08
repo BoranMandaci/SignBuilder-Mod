@@ -3,6 +3,8 @@ package com.boran.signbuilder.block.entity;
 import com.boran.signbuilder.block.entity.SignpostArmEntity.Mark;
 import com.boran.signbuilder.util.SignText;
 import com.boran.signbuilder.block.FloorGuideBlock;
+import com.boran.signbuilder.block.FloorGuideSurface;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -25,11 +27,14 @@ import java.util.Set;
 public final class FloorGuideEntity extends BlockEntity {
     public static final int TEXT_LIMIT = 32;
     public static final int MAX_LANES = 3;
+    private static final int[] NEIGHBOR_Y_OFFSETS = {0, -1, 1};
     private static final int MAX_RECOLOR = 4096;
     private final Lane[] lanes = { Lane.empty(0), Lane.empty(1), Lane.empty(2) };
     private int laneCount = 1;
     private Direction.Axis axis = Direction.Axis.Z;
     private boolean loadedDesign;
+    static final String SURFACE_MOUNTED = "SurfaceMounted";
+    private boolean surfaceMounted;
 
     public record Lane(String text, int lineColor, int textColor, Direction direction, Mark mark, int arrows, int exits) {
         public Lane {
@@ -88,12 +93,22 @@ public final class FloorGuideEntity extends BlockEntity {
 
     public Lane lane(int index) { return lanes[index]; }
     public int laneCount() { return laneCount; }
-    public Direction.Axis axis() { return axis; }
+    public Direction.Axis axis() {
+        Direction uphill = surface().uphill();
+        return uphill == null ? axis : uphill.getAxis();
+    }
+    public boolean isSurfaceMounted() { return surfaceMounted; }
+    void mountOnSurface() { surfaceMounted = true; }
+
+    public FloorGuideSurface surface() {
+        return surfaceMounted && level != null ? FloorGuideSurface.fromSupport(level.getBlockState(worldPosition))
+                : FloorGuideSurface.FLAT;
+    }
     public boolean hasLoadedDesign() { return loadedDesign; }
     public static int bit(Direction direction) { return 1 << direction.get2DDataValue(); }
 
     public static final float LANE_SPACING = 0.256F;
-    public record Link(Direction side, float cross, FloorGuideEntity neighbor, int neighborLane, float trim) {}
+    public record Link(Direction side, float cross, FloorGuideEntity neighbor, int neighborLane, float trim, int stepDown) {}
     record EdgeSlot(float cross, int neighborLane) {}
     private record LaneRef(FloorGuideEntity guide, int lane) {}
 
@@ -104,22 +119,27 @@ public final class FloorGuideEntity extends BlockEntity {
     public List<Link> links(int index, Lane[] layout, int count) {
         List<Link> links = new ArrayList<>(4);
         Lane lane = layout[index];
+        FloorGuideSurface surface = surface();
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            if (!offers(lane, side)) continue;
-            FloorGuideEntity adjacent = neighbor(worldPosition.relative(side));
+            if (!surface.allows(side) || !offers(lane, side)) continue;
+            FloorGuideEntity adjacent = adjacent(side, surface);
+            if (adjacent != null) {
+                FloorGuideEntity back = adjacent.adjacent(side.getOpposite(), adjacent.surface());
+                if (back == null || !worldPosition.equals(back.worldPosition)) adjacent = null;
+            }
             Link link = matchEdge(index, side, layout, count, adjacent);
             if (link != null) links.add(link);
             else if (lane.exits != 0) links.add(unconnected(side, index, count, adjacent != null));
         }
         if (links.size() == 1 && lane.exits == 0) {
             Direction end = links.getFirst().side.getOpposite();
-            links.add(unconnected(end, index, count, neighbor(worldPosition.relative(end)) != null));
+            links.add(unconnected(end, index, count, adjacent(end, surface) != null));
         }
         if (links.isEmpty()) {
-            Direction.Axis fallback = count == 1 ? lane.direction.getAxis() : axis;
+            Direction.Axis fallback = count == 1 && surface.uphill() == null ? lane.direction.getAxis() : axis();
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 if (side.getAxis() == fallback) {
-                    links.add(unconnected(side, index, count, neighbor(worldPosition.relative(side)) != null));
+                    links.add(unconnected(side, index, count, adjacent(side, surface) != null));
                 }
             }
         }
@@ -127,7 +147,7 @@ public final class FloorGuideEntity extends BlockEntity {
     }
 
     private Link unconnected(Direction side, int index, int count, boolean occupied) {
-        return new Link(side, cross(index, count, axis, side), null, -1, occupied ? 0.1F : 0);
+        return new Link(side, cross(index, count, axis(), side), null, -1, occupied ? 0.1F : 0, 0);
     }
 
     private Link matchEdge(int index, Direction side, Lane[] layout, int count, FloorGuideEntity next) {
@@ -135,9 +155,10 @@ public final class FloorGuideEntity extends BlockEntity {
         // Both endpoints use the west or north tile's ordering to compute the same block-edge coordinates.
         boolean forward = side == Direction.EAST || side == Direction.SOUTH;
         Direction out = forward ? side : side.getOpposite();
-        EdgeSlot slot = forward ? edgeSlot(layout, count, axis, next.lanes, next.laneCount, next.axis, out, index, true)
-                : edgeSlot(next.lanes, next.laneCount, next.axis, layout, count, axis, out, index, false);
-        return slot == null ? null : new Link(side, slot.cross, next, slot.neighborLane, 0);
+        EdgeSlot slot = forward ? edgeSlot(layout, count, axis(), next.lanes, next.laneCount, next.axis(), out, index, true)
+                : edgeSlot(next.lanes, next.laneCount, next.axis(), layout, count, axis(), out, index, false);
+        int stepDown = edgeHeight(side) - next.edgeHeight(side.getOpposite());
+        return slot == null ? null : new Link(side, slot.cross, next, slot.neighborLane, 0, stepDown);
     }
 
     static EdgeSlot edgeSlot(Lane[] first, int firstCount, Direction.Axis firstAxis,
@@ -241,7 +262,34 @@ public final class FloorGuideEntity extends BlockEntity {
         return connected;
     }
 
-    private FloorGuideEntity neighbor(BlockPos pos) {
+    private int edgeHeight(Direction side) {
+        return worldPosition.getY() * 2 + surface().edge(side);
+    }
+
+    private FloorGuideEntity adjacent(Direction side, FloorGuideSurface surface) {
+        BlockPos pos = worldPosition.relative(side);
+        int edgeHeight = surface.edge(side);
+        int height = worldPosition.getY() * 2 + edgeHeight;
+        Direction opposite = side.getOpposite();
+        FloorGuideEntity best = null;
+        int bestDistance = 2;
+        for (int dy : NEIGHBOR_Y_OFFSETS) {
+            if ((dy < 0 && edgeHeight == 2) || (dy > 0 && edgeHeight == 0)) continue;
+            FloorGuideEntity candidate = at(level, pos.offset(0, dy, 0));
+            if (candidate == null) continue;
+            FloorGuideSurface candidateSurface = candidate.surface();
+            if (!candidateSurface.allows(opposite) || (candidate.isSurfaceMounted() && candidateSurface == FloorGuideSurface.FLAT)) continue;
+            int distance = Math.abs(candidate.worldPosition.getY() * 2 + candidateSurface.edge(opposite) - height);
+            if (distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+                if (distance == 0) break;
+            }
+        }
+        return best;
+    }
+
+    public static FloorGuideEntity at(Level level, BlockPos pos) {
         if (level == null || !level.hasChunkAt(pos)) return null;
         FloorGuideEntity guide = level.getBlockEntity(pos) instanceof FloorGuideEntity found ? found : null;
         if (guide != null && (!level.isClientSide() || guide.hasLoadedDesign())) return guide;
@@ -268,12 +316,14 @@ public final class FloorGuideEntity extends BlockEntity {
         tag.putByte("LaneCount", (byte) laneCount);
         tag.putBoolean("VanillaDyes", true);
         tag.putBoolean("EastWest", axis == Direction.Axis.X);
+        if (surfaceMounted) tag.putBoolean(SURFACE_MOUNTED, true);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
         loadedDesign = true;
+        surfaceMounted = tag.getBoolean(SURFACE_MOUNTED);
         ListTag list = tag.getList("Lanes", Tag.TAG_COMPOUND);
         boolean legacyPalette = !tag.getBoolean("VanillaDyes");
         if (list.isEmpty()) {

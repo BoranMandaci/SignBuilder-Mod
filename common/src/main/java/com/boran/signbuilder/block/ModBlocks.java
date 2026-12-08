@@ -1521,6 +1521,19 @@ public class ModBlocks {
     public static final RegistrySupplier<Item> ARCH_PANEL_ITEM = BLOCK_ITEMS.register("arch_panel",
             () -> new com.boran.signbuilder.item.ArchPanelItem(ARCH_PANEL.get(), scenicSignItemProperties("arch_panel")));
 
+    public static final RegistrySupplier<Block> FACILITY_DIRECTORY = BLOCKS.register("facility_directory",
+            () -> new FacilityDirectoryBlock(woodenSignProperties("facility_directory").noCollission()
+                    .sound(net.minecraft.world.level.block.SoundType.METAL)));
+    public static final RegistrySupplier<Item> FACILITY_DIRECTORY_ITEM = BLOCK_ITEMS.register("facility_directory",
+            () -> new BlockItem(FACILITY_DIRECTORY.get(), scenicSignItemProperties("facility_directory")) {
+                @Override protected boolean mustSurvive() { return false; }
+
+                @Override
+                protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+                    return ((FacilityDirectoryBlock) getBlock()).placeWide(context, state);
+                }
+            });
+
     public static final RegistrySupplier<Block> FLOOR_GUIDE = BLOCKS.register("floor_guide",
             () -> new FloorGuideBlock(BlockBehaviour.Properties.of().strength(0.15F).sound(net.minecraft.world.level.block.SoundType.WOOL)
                     .noCollission().setId(ResourceKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("signbuilder", "floor_guide")))));
@@ -1535,24 +1548,51 @@ public class ModBlocks {
                 public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
                     var level = context.getLevel();
                     var pos = context.getClickedPos();
-                    if (!level.getBlockState(pos).is(getBlock())) return super.useOn(context);
+                    var state = level.getBlockState(pos);
+                    boolean surfacePlacement = context.getClickedFace() == Direction.UP
+                            && FloorGuideSurface.fromSupport(state) != FloorGuideSurface.FLAT;
+                    if (!state.is(getBlock()) && !surfacePlacement) return super.useOn(context);
                     var player = context.getPlayer();
-                    if (player == null || !player.mayBuild() || !level.mayInteract(player, pos)
-                            || !(level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.FloorGuideEntity guide)) {
+                    if (player == null || !player.mayBuild() || !level.mayInteract(player, pos)) {
                         return net.minecraft.world.InteractionResult.FAIL;
                     }
+                    var guide = com.boran.signbuilder.block.entity.FloorGuideEntity.at(level, pos);
                     boolean remove = player.isShiftKeyDown();
+                    if (surfacePlacement && (guide == null || !guide.isSurfaceMounted())) {
+                        if (guide != null) return net.minecraft.world.InteractionResult.FAIL;
+                        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                            if (!com.boran.signbuilder.block.entity.CoveredFloorGuides.mount(server, pos, context.getHorizontalDirection())) {
+                                return net.minecraft.world.InteractionResult.FAIL;
+                            }
+                            context.getItemInHand().consume(1, player);
+                            playGuideSound(level, pos, false);
+                            level.gameEvent(player, net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE, pos);
+                        }
+                        return net.minecraft.world.InteractionResult.SUCCESS;
+                    }
+                    if (guide == null) return net.minecraft.world.InteractionResult.FAIL;
+                    if (guide.isSurfaceMounted() && remove && guide.laneCount() == 1) {
+                        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                            com.boran.signbuilder.block.entity.CoveredFloorGuides.detachSurface(server, pos, !player.isCreative());
+                            playGuideSound(level, pos, true);
+                        }
+                        return net.minecraft.world.InteractionResult.SUCCESS;
+                    }
                     int next = guide.laneCount() + (remove ? -1 : 1);
                     if (next < 1 || next > com.boran.signbuilder.block.entity.FloorGuideEntity.MAX_LANES) {
                         return net.minecraft.world.InteractionResult.CONSUME;
                     }
                     if (!level.isClientSide()) {
                         guide.adjustLaneCount(remove ? -1 : 1);
-                        var sound = level.getBlockState(pos).getSoundType();
-                        level.playSound(null, pos, remove ? sound.getBreakSound() : sound.getPlaceSound(),
-                                net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1F) / 2F, sound.getPitch() * 0.8F);
+                        playGuideSound(level, pos, remove);
                     }
                     return net.minecraft.world.InteractionResult.SUCCESS;
+                }
+
+                private void playGuideSound(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, boolean remove) {
+                    var sound = getBlock().defaultBlockState().getSoundType();
+                    level.playSound(null, pos, remove ? sound.getBreakSound() : sound.getPlaceSound(),
+                            net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1F) / 2F, sound.getPitch() * 0.8F);
                 }
 
                 @Override
@@ -1560,6 +1600,8 @@ public class ModBlocks {
                         java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
                     super.appendHoverText(stack, context, lines, flag);
                     lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.edit")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                    lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.slopes")
                             .withStyle(net.minecraft.ChatFormatting.GRAY));
                     lines.add(net.minecraft.network.chat.Component.translatable("tooltip.signbuilder.floor_guide.add_lane")
                             .withStyle(net.minecraft.ChatFormatting.GRAY));

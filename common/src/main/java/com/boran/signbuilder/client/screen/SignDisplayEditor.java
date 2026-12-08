@@ -85,6 +85,8 @@ abstract class SignDisplayEditor extends Screen {
         SignBuilderUi.drawNativeText(g, font, Component.translatable(key), x, y, width, SignBuilderUi.TEXT);
     }
 
+    protected double panelY(double screenY) { return viewport.y(screenY); }
+
     protected void rebuild() { rebuildWidgets(); }
 
     @Override public boolean isPauseScreen() { return false; }

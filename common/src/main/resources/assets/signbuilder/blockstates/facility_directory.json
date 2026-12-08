@@ -1,0 +1,139 @@
+{
+  "variants": {
+    "facing=south,part=single": {
+      "model": "signbuilder:block/facility_directory_single"
+    },
+    "facing=west,part=single": {
+      "model": "signbuilder:block/facility_directory_single",
+      "y": 90
+    },
+    "facing=north,part=single": {
+      "model": "signbuilder:block/facility_directory_single",
+      "y": 180
+    },
+    "facing=east,part=single": {
+      "model": "signbuilder:block/facility_directory_single",
+      "y": 270
+    },
+    "facing=south,part=base": {
+      "model": "signbuilder:block/facility_directory_base"
+    },
+    "facing=west,part=base": {
+      "model": "signbuilder:block/facility_directory_base",
+      "y": 90
+    },
+    "facing=north,part=base": {
+      "model": "signbuilder:block/facility_directory_base",
+      "y": 180
+    },
+    "facing=east,part=base": {
+      "model": "signbuilder:block/facility_directory_base",
+      "y": 270
+    },
+    "facing=south,part=top": {
+      "model": "signbuilder:block/facility_directory_top"
+    },
+    "facing=west,part=top": {
+      "model": "signbuilder:block/facility_directory_top",
+      "y": 90
+    },
+    "facing=north,part=top": {
+      "model": "signbuilder:block/facility_directory_top",
+      "y": 180
+    },
+    "facing=east,part=top": {
+      "model": "signbuilder:block/facility_directory_top",
+      "y": 270
+    },
+    "facing=south,part=wide": {
+      "model": "signbuilder:block/facility_directory_wide"
+    },
+    "facing=west,part=wide": {
+      "model": "signbuilder:block/facility_directory_wide",
+      "y": 90
+    },
+    "facing=north,part=wide": {
+      "model": "signbuilder:block/facility_directory_wide",
+      "y": 180
+    },
+    "facing=east,part=wide": {
+      "model": "signbuilder:block/facility_directory_wide",
+      "y": 270
+    },
+    "facing=south,part=wide_right": {
+      "model": "signbuilder:block/facility_directory_wide_right"
+    },
+    "facing=west,part=wide_right": {
+      "model": "signbuilder:block/facility_directory_wide_right",
+      "y": 90
+    },
+    "facing=north,part=wide_right": {
+      "model": "signbuilder:block/facility_directory_wide_right",
+      "y": 180
+    },
+    "facing=east,part=wide_right": {
+      "model": "signbuilder:block/facility_directory_wide_right",
+      "y": 270
+    },
+    "facing=south,part=lower_left": {
+      "model": "signbuilder:block/facility_directory_lower_left"
+    },
+    "facing=west,part=lower_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 90
+    },
+    "facing=north,part=lower_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 180
+    },
+    "facing=east,part=lower_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 270
+    },
+    "facing=south,part=lower_right": {
+      "model": "signbuilder:block/facility_directory_lower_right"
+    },
+    "facing=west,part=lower_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 90
+    },
+    "facing=north,part=lower_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 180
+    },
+    "facing=east,part=lower_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 270
+    },
+    "facing=south,part=upper_left": {
+      "model": "signbuilder:block/facility_directory_upper_left"
+    },
+    "facing=west,part=upper_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 90
+    },
+    "facing=north,part=upper_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 180
+    },
+    "facing=east,part=upper_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 270
+    },
+    "facing=south,part=upper_right": {
+      "model": "signbuilder:block/facility_directory_upper_right"
+    },
+    "facing=west,part=upper_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 90
+    },
+    "facing=north,part=upper_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 180
+    },
+    "facing=east,part=upper_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 270
+    }
+  }
+}

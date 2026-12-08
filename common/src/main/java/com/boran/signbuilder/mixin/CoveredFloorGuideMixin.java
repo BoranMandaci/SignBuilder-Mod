@@ -15,8 +15,8 @@ abstract class CoveredFloorGuideMixin {
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("RETURN"))
     private void signbuilder$uncoverFloorGuide(BlockPos pos, BlockState state, int flags, int recursion,
                                               CallbackInfoReturnable<Boolean> callback) {
-        if (state.isAir() && callback.getReturnValue() && (Object) this instanceof ServerLevel level) {
-            CoveredFloorGuides.uncovered(level, pos);
+        if (callback.getReturnValue() && (Object) this instanceof ServerLevel level) {
+            CoveredFloorGuides.supportChanged(level, pos, level.getBlockState(pos));
         }
     }
 }

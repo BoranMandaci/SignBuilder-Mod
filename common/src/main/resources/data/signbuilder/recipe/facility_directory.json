@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "III",
+    "SPS",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "S": "minecraft:polished_deepslate",
+    "P": "minecraft:paper"
+  },
+  "result": {
+    "id": "signbuilder:facility_directory",
+    "count": 1
+  }
+}

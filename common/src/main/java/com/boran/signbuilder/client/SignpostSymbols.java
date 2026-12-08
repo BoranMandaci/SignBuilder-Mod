@@ -15,6 +15,10 @@ public final class SignpostSymbols {
         return Component.literal(String.valueOf((char) (0xE000 + mark.ordinal()))).withStyle(style -> style.withFont(FONT));
     }
 
+    public static MutableComponent downArrow() {
+        return Component.literal("\uE020").withStyle(style -> style.withFont(FONT));
+    }
+
     public static MutableComponent icon(Arrow arrow, boolean reverse) {
         return icon(switch (arrow) {
             case NONE -> Mark.NONE;

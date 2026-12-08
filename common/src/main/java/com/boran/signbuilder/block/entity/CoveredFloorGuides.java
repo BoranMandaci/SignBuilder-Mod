@@ -1,6 +1,10 @@
 package com.boran.signbuilder.block.entity;
 
 import com.boran.signbuilder.block.ModBlocks;
+import com.boran.signbuilder.block.FloorGuideBlock;
+import com.boran.signbuilder.block.FloorGuideSurface;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import com.boran.signbuilder.network.CoveredFloorGuidePacket;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
@@ -34,6 +38,28 @@ public final class CoveredFloorGuides extends SavedData {
         data.live.remove(pos);
         data.setDirty();
         broadcast(level, pos, saved, false);
+    }
+
+    public static boolean mount(ServerLevel level, BlockPos pos, Direction facing) {
+        var data = level.getDataStorage().get(FACTORY, ID);
+        FloorGuideSurface surface = FloorGuideSurface.fromSupport(level.getBlockState(pos));
+        if (surface == FloorGuideSurface.FLAT || (data != null && data.at(pos) != null)) return false;
+        if (surface.uphill() != null && facing.getAxis() != surface.uphill().getAxis()) facing = surface.uphill();
+        var state = ModBlocks.FLOOR_GUIDE.get().defaultBlockState().setValue(FloorGuideBlock.FACING, facing);
+        var guide = new FloorGuideEntity(pos, state);
+        guide.setLevel(level);
+        guide.mountOnSurface();
+        cover(level, guide);
+        return true;
+    }
+
+    public static void detachSurface(ServerLevel level, BlockPos pos, boolean refund) {
+        var data = level.getDataStorage().get(FACTORY, ID);
+        var saved = data == null ? null : data.at(pos);
+        if (saved == null || !saved.getBoolean(FloorGuideEntity.SURFACE_MOUNTED)) return;
+        data.remove(pos);
+        if (refund) Block.popResource(level, pos.above(), ModBlocks.FLOOR_GUIDE_ITEM.get().getDefaultInstance());
+        broadcast(level, pos, null, false);
     }
 
     private CompoundTag at(BlockPos pos) {
@@ -78,9 +104,24 @@ public final class CoveredFloorGuides extends SavedData {
                 new CoveredFloorGuidePacket(level.dimension().location(), pos, state, restored));
     }
 
-    public static void uncovered(ServerLevel level, BlockPos pos) {
+    public static void supportChanged(ServerLevel level, BlockPos pos, BlockState state) {
         var data = level.getDataStorage().get(FACTORY, ID);
-        if (data != null && data.at(pos) != null) data.pending.add(pos.immutable());
+        var saved = data == null ? null : data.at(pos);
+        if (saved == null) return;
+        if (saved.getBoolean(FloorGuideEntity.SURFACE_MOUNTED)) {
+            if (FloorGuideSurface.fromSupport(state) == FloorGuideSurface.FLAT) data.pending.add(pos.immutable());
+        } else if (state.isAir()) {
+            data.pending.add(pos.immutable());
+        }
+    }
+
+    private void remove(BlockPos pos) {
+        long key = ChunkPos.asLong(pos);
+        var chunk = covered.get(key);
+        chunk.remove(pos);
+        if (chunk.isEmpty()) covered.remove(key);
+        live.remove(pos);
+        setDirty();
     }
 
     public static void restore(ServerLevel level) {
@@ -89,14 +130,16 @@ public final class CoveredFloorGuides extends SavedData {
         var ready = Set.copyOf(data.pending);
         data.pending.clear();
         for (BlockPos pos : ready) {
-            if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) continue;
-            long key = ChunkPos.asLong(pos);
-            var chunk = data.covered.get(key);
-            CompoundTag saved = chunk == null ? null : chunk.remove(pos);
+            if (!level.hasChunkAt(pos)) continue;
+            CompoundTag saved = data.at(pos);
             if (saved == null) continue;
-            if (chunk.isEmpty()) data.covered.remove(key);
-            data.live.remove(pos);
-            data.setDirty();
+            BlockState support = level.getBlockState(pos);
+            if (saved.getBoolean(FloorGuideEntity.SURFACE_MOUNTED)) {
+                if (FloorGuideSurface.fromSupport(support) == FloorGuideSurface.FLAT) detachSurface(level, pos, true);
+                continue;
+            }
+            if (!support.isAir()) continue;
+            data.remove(pos);
             var state = ModBlocks.FLOOR_GUIDE.get().defaultBlockState();
             if (state.canSurvive(level, pos) && level.setBlock(pos, state, Block.UPDATE_ALL)
                     && level.getBlockEntity(pos) instanceof FloorGuideEntity guide) {

@@ -20,6 +20,10 @@ public class ClientHooks {
         Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FloorGuideScreen(guide));
     }
 
+    public static void openFacilityDirectory(com.boran.signbuilder.block.entity.FacilityDirectoryEntity directory) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FacilityDirectoryScreen(directory));
+    }
+
     public static void openStorefrontSign(com.boran.signbuilder.block.entity.StorefrontSignEntity sign, boolean rear) {
         Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.StorefrontSignScreen(sign, rear));
     }

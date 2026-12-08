@@ -1,11 +1,15 @@
 package com.boran.signbuilder.client.render;
 
+import com.boran.signbuilder.block.GlassSignMount;
 import com.boran.signbuilder.block.LetterBlock;
 import com.boran.signbuilder.client.SignpostSymbols;
 import com.boran.signbuilder.block.SignMaterial;
 import com.boran.signbuilder.block.SignStructure;
 import com.boran.signbuilder.block.SignpostArmBlock;
 import com.boran.signbuilder.block.entity.ArchPanelEntity;
+import com.boran.signbuilder.block.entity.FacilityDirectoryEntity;
+import com.boran.signbuilder.block.entity.GridSignBlockEntity;
+import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import com.boran.signbuilder.block.entity.SignpostArmEntity;
 import com.boran.signbuilder.util.RainbowColorHelper;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -36,6 +40,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -47,6 +52,7 @@ public final class ArchitecturalSignRenderer {
     static final BlockState WOOD = Blocks.SPRUCE_PLANKS.defaultBlockState();
     private static final BlockState ARM_FACE = Blocks.BIRCH_PLANKS.defaultBlockState();
     private static final int RENDER_DISTANCE = 64;
+    private static final int LETTER_RENDER_DISTANCE = 128;
     private static final double MODEL_MARGIN = 1.1;
     private static final Arch ARCH = new Arch();
     private static final Arm ARM = new Arm();
@@ -56,37 +62,81 @@ public final class ArchitecturalSignRenderer {
         if (level == null || pose == null || frustum == null) return;
         var eye = camera.getPosition();
         var chunks = level.getChunkSource();
-        int minX = SectionPos.posToSectionCoord(eye.x - RENDER_DISTANCE);
-        int maxX = SectionPos.posToSectionCoord(eye.x + RENDER_DISTANCE);
-        int minZ = SectionPos.posToSectionCoord(eye.z - RENDER_DISTANCE);
-        int maxZ = SectionPos.posToSectionCoord(eye.z + RENDER_DISTANCE);
+        int minX = SectionPos.posToSectionCoord(eye.x - LETTER_RENDER_DISTANCE);
+        int maxX = SectionPos.posToSectionCoord(eye.x + LETTER_RENDER_DISTANCE);
+        int minZ = SectionPos.posToSectionCoord(eye.z - LETTER_RENDER_DISTANCE);
+        int maxZ = SectionPos.posToSectionCoord(eye.z + LETTER_RENDER_DISTANCE);
 
-        // The arm or panel can remain visible after its owning render section leaves the frustum.
-        // Use loaded chunks here and test the model bounds independently of the section list.
+        // A sign can remain visible after the chunk section that owns it leaves the frustum.
+        // Check the world-space geometry against the camera independently of the section list.
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 var chunk = chunks.getChunk(x, z, ChunkStatus.FULL, false);
                 if (chunk == null) continue;
                 for (var entity : chunk.getBlockEntities().values()) {
-                    if (entity.isRemoved() || !(entity instanceof ArchPanelEntity || entity instanceof SignpostArmEntity)) continue;
+                    if (entity.isRemoved()) continue;
+                    int range = entity instanceof LetterBlockEntity ? LETTER_RENDER_DISTANCE : RENDER_DISTANCE;
                     var pos = entity.getBlockPos();
-                    if (pos.distToCenterSqr(eye) >= RENDER_DISTANCE * RENDER_DISTANCE
-                            || !frustum.isVisible(new AABB(pos).inflate(MODEL_MARGIN))) continue;
+                    if (pos.distToCenterSqr(eye) > range * range) continue;
+                    AABB bounds = worldRenderBounds(level, entity);
+                    if (bounds == null || !frustum.isVisible(bounds)) continue;
 
                     if (worldBuffers == null) worldBuffers = MultiBufferSource.immediate(new ByteBufferBuilder(32768));
                     int light = LevelRenderer.getLightColor(level, pos);
                     pose.pushPose();
-                    pose.translate(pos.getX() - eye.x, pos.getY() - eye.y, pos.getZ() - eye.z);
-                    if (entity instanceof ArchPanelEntity panel) {
-                        ARCH.render(level, panel, pose, worldBuffers, light);
-                    } else if (entity instanceof SignpostArmEntity arm) {
-                        ARM.render(arm, pose, worldBuffers, light);
+                    try {
+                        pose.translate(pos.getX() - eye.x, pos.getY() - eye.y, pos.getZ() - eye.z);
+                        renderWorldSign(level, entity, pose, light);
+                    } finally {
+                        pose.popPose();
                     }
-                    pose.popPose();
                 }
             }
         }
         if (worldBuffers != null) worldBuffers.endBatch();
+    }
+
+    private static AABB worldRenderBounds(ClientLevel level, BlockEntity entity) {
+        if (entity instanceof ArchPanelEntity || entity instanceof SignpostArmEntity) {
+            return new AABB(entity.getBlockPos()).inflate(MODEL_MARGIN);
+        }
+        if (entity instanceof FacilityDirectoryEntity directory && FacilityDirectoryRenderer.spansMultipleBlocks(directory)) {
+            return FacilityDirectoryRenderer.bounds(directory);
+        }
+        if ((entity instanceof LetterBlockEntity letter && LetterBlockEntityRenderer.isOffsetIntoPane(letter))
+                || (entity instanceof GridSignBlockEntity grid && GridSignBlockEntityRenderer.isOffsetIntoPane(grid))) {
+            var pos = entity.getBlockPos();
+            var state = entity.getBlockState();
+            var facing = state.getValue(LetterBlock.FACING);
+            double offset = GlassSignMount.offset(level, pos, state);
+            return new AABB(pos).move(facing.getStepX() * offset, 0, facing.getStepZ() * offset).inflate(1.0 / 16);
+        }
+        return null;
+    }
+
+    private static void renderWorldSign(ClientLevel level, BlockEntity entity, PoseStack pose, int light) {
+        var dispatcher = Minecraft.getInstance().getBlockEntityRenderDispatcher();
+        int overlay = OverlayTexture.NO_OVERLAY;
+        switch (entity) {
+            case ArchPanelEntity panel -> ARCH.render(level, panel, pose, worldBuffers, light);
+            case SignpostArmEntity arm -> ARM.render(arm, pose, worldBuffers, light);
+            case FacilityDirectoryEntity directory -> {
+                if (dispatcher.getRenderer(directory) instanceof FacilityDirectoryRenderer renderer) {
+                    renderer.renderSurface(directory, pose, worldBuffers, light, overlay);
+                }
+            }
+            case LetterBlockEntity letter -> {
+                if (dispatcher.getRenderer(letter) instanceof LetterBlockEntityRenderer renderer) {
+                    renderer.renderModel(letter, pose, worldBuffers, overlay);
+                }
+            }
+            case GridSignBlockEntity grid -> {
+                if (dispatcher.getRenderer(grid) instanceof GridSignBlockEntityRenderer renderer) {
+                    renderer.renderModel(grid, pose, worldBuffers, light, overlay);
+                }
+            }
+            default -> {}
+        }
     }
 
     private ArchitecturalSignRenderer() {}
