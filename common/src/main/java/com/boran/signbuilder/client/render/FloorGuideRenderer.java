@@ -97,13 +97,17 @@ public final class FloorGuideRenderer implements BlockEntityRenderer<FloorGuideE
 
             Component label = SignpostSymbols.label(lane.text(), lane.mark(), Arrow.NONE, false, false);
             if (font.width(label) > 0) {
-                Direction facing = count > 1 ? lane.direction().getClockWise() : lane.direction();
+                Direction.Axis labelAxis = horizontal && !vertical ? Direction.Axis.X : vertical && !horizontal ? Direction.Axis.Z : axis;
+                Direction facing = lane.direction().getClockWise();
+                if (count == 1 && lane.direction().getAxis() != labelAxis) facing = lane.direction();
                 float maxWidth = bend ? 0.23F : count == 1 || lane.direction().getAxis() == axis ? 0.58F : 0.23F;
                 Point labelPosition = anchor;
                 float labelHeight = surface + support.lowEdge() * 0.5F;
                 if (uphill != null) {
                     Direction tread = links.getFirst().side();
                     if (links.size() == 2) tread = uphill;
+                    if (count == 1) facing = lane.direction().getAxis() == tread.getAxis()
+                            ? lane.direction().getClockWise() : lane.direction();
                     labelPosition = new Point(anchor.x + tread.getStepX() * 0.24F, anchor.z + tread.getStepZ() * 0.24F);
                     labelHeight = surface + support.edge(tread) * 0.5F;
                     maxWidth = 0.23F;

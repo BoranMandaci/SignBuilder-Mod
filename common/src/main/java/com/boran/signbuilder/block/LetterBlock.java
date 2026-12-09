@@ -1605,7 +1605,7 @@ public class LetterBlock extends Block implements EntityBlock {
             ItemStack backGlyph = lbe.getBackGlyph();
             if (!backGlyph.isEmpty()) {
                 popResource(level, dropPos, new ItemStack(backGlyph.getItem(), multiplier));
-                SignMaterial backGlyphMaterial = getBackGlyphMaterial(backGlyph);
+                SignMaterial backGlyphMaterial = getGlyphMaterial(backGlyph);
                 if (backGlyphMaterial != SignMaterial.DEFAULT) {
                     ItemStack backGlyphMaterialStack = BackplateBlock.getItemForMaterial(backGlyphMaterial);
                     if (!backGlyphMaterialStack.isEmpty()) {
@@ -1647,7 +1647,7 @@ public class LetterBlock extends Block implements EntityBlock {
         }
     }
 
-    private static SignMaterial getBackGlyphMaterial(ItemStack glyph) {
+    public static SignMaterial getGlyphMaterial(ItemStack glyph) {
         CompoundTag blockEntityTag = glyph.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
         if (blockEntityTag != null && blockEntityTag.contains("SavedMaterial")) {
             String value = blockEntityTag.getString("SavedMaterial");
@@ -1658,9 +1658,9 @@ public class LetterBlock extends Block implements EntityBlock {
             }
         }
 
-        CompoundTag stateTag = glyph.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_STATE, net.minecraft.world.item.component.BlockItemStateProperties.EMPTY).properties().isEmpty() ? null : new net.minecraft.nbt.CompoundTag();
-        if (stateTag != null && stateTag.contains("material")) {
-            String value = stateTag.getString("material");
+        var state = glyph.get(net.minecraft.core.component.DataComponents.BLOCK_STATE);
+        if (state != null) {
+            String value = state.properties().getOrDefault("material", "");
             for (SignMaterial material : SignMaterial.values()) {
                 if (material.getSerializedName().equals(value) || material.name().equalsIgnoreCase(value)) {
                     return material;

@@ -35,7 +35,7 @@ public final class LetterCaseItem extends BundleItem {
     }
 
     private static boolean rejectedInsertion(ItemStack stack, ClickAction action, Player player) {
-        if (action != ClickAction.PRIMARY || stack.isEmpty()) return false;
+        if (action != ClickAction.SECONDARY || stack.isEmpty()) return false;
         if (accepts(stack.getItem()) && stack.getMaxStackSize() <= CAPACITY) return false;
         player.playSound(SoundEvents.DISPENSER_FAIL, 0.8f, 1.0f);
         return true;
