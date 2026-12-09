@@ -58,8 +58,13 @@ public final class CoveredFloorGuides extends SavedData {
         var saved = data == null ? null : data.at(pos);
         if (saved == null || !saved.getBoolean(FloorGuideEntity.SURFACE_MOUNTED)) return;
         data.remove(pos);
-        if (refund) Block.popResource(level, pos.above(), ModBlocks.FLOOR_GUIDE_ITEM.get().getDefaultInstance());
+        if (refund) Block.popResource(level, pos.above(), dropStack(saved));
         broadcast(level, pos, null, false);
+    }
+
+    private static net.minecraft.world.item.ItemStack dropStack(CompoundTag saved) {
+        int count = Math.clamp(saved.getByte("LaneCount"), 1, FloorGuideEntity.MAX_LANES);
+        return new net.minecraft.world.item.ItemStack(ModBlocks.FLOOR_GUIDE_ITEM.get(), count);
     }
 
     private CompoundTag at(BlockPos pos) {
@@ -148,7 +153,7 @@ public final class CoveredFloorGuides extends SavedData {
                 level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
                 broadcast(level, pos, saved, true);
             } else {
-                Block.popResource(level, pos, ModBlocks.FLOOR_GUIDE_ITEM.get().getDefaultInstance());
+                Block.popResource(level, pos, dropStack(saved));
                 broadcast(level, pos, null, false);
             }
         }

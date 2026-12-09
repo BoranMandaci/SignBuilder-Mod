@@ -1,6 +1,55 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "signbuilder:item/storefront_round"
+    "type": "minecraft:select",
+    "property": "minecraft:block_state",
+    "block_state_property": "shape",
+    "cases": [
+      {
+        "when": "square",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_square"
+        }
+      },
+      {
+        "when": "rectangle",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_rectangle"
+        }
+      },
+      {
+        "when": "capsule",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_capsule"
+        }
+      },
+      {
+        "when": "shield",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_shield"
+        }
+      },
+      {
+        "when": "diamond",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_diamond"
+        }
+      },
+      {
+        "when": "octagon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "signbuilder:item/storefront_octagon"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "signbuilder:item/storefront_round"
+    }
   }
 }

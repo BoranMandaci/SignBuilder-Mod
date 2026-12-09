@@ -5,11 +5,15 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -1513,7 +1517,16 @@ public class ModBlocks {
                     .lightLevel(state -> state.getValue(ArchPanelBlock.LIGHT) * 7)));
 
     public static final RegistrySupplier<Item> SIGNPOST_ITEM = BLOCK_ITEMS.register("signpost",
-            () -> new BlockItem(SIGNPOST.get(), scenicSignItemProperties("signpost")));
+            () -> new BlockItem(SIGNPOST.get(), scenicSignItemProperties("signpost")) {
+                @Override
+                public Component getName(ItemStack stack) {
+                    var properties = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY);
+                    var material = properties.get(SignpostBlock.STRUCTURE);
+                    if (material == null) material = SignStructure.WOOD;
+                    return Component.empty().append(super.getName(stack))
+                            .append(" (").append(Component.translatable(material.labelKey())).append(")");
+                }
+            });
     public static final RegistrySupplier<Item> SIGNPOST_ARM_ITEM = BLOCK_ITEMS.register("signpost_arm",
             () -> new com.boran.signbuilder.item.SignpostArmItem(SIGNPOST_ARM.get(), scenicSignItemProperties("signpost_arm"), false));
     public static final RegistrySupplier<Item> LONG_SIGNPOST_ARM_ITEM = BLOCK_ITEMS.register("long_signpost_arm",
@@ -1521,18 +1534,27 @@ public class ModBlocks {
     public static final RegistrySupplier<Item> ARCH_PANEL_ITEM = BLOCK_ITEMS.register("arch_panel",
             () -> new com.boran.signbuilder.item.ArchPanelItem(ARCH_PANEL.get(), scenicSignItemProperties("arch_panel")));
 
+    public static final RegistrySupplier<Block> WAYFINDING_MAP = BLOCKS.register("wayfinding_map",
+            () -> new FloorPlanBlock(woodenSignProperties("wayfinding_map").noCollission()
+                    .sound(net.minecraft.world.level.block.SoundType.METAL)));
+    public static final RegistrySupplier<Item> WAYFINDING_MAP_ITEM = wallBoardItem("wayfinding_map", WAYFINDING_MAP, scenicSignItemProperties("wayfinding_map")
+                    .component(net.minecraft.core.component.DataComponents.ITEM_MODEL, ResourceLocation.fromNamespaceAndPath("signbuilder", "floor_plan")));
+
     public static final RegistrySupplier<Block> FACILITY_DIRECTORY = BLOCKS.register("facility_directory",
             () -> new FacilityDirectoryBlock(woodenSignProperties("facility_directory").noCollission()
                     .sound(net.minecraft.world.level.block.SoundType.METAL)));
-    public static final RegistrySupplier<Item> FACILITY_DIRECTORY_ITEM = BLOCK_ITEMS.register("facility_directory",
-            () -> new BlockItem(FACILITY_DIRECTORY.get(), scenicSignItemProperties("facility_directory")) {
-                @Override protected boolean mustSurvive() { return false; }
+    public static final RegistrySupplier<Item> FACILITY_DIRECTORY_ITEM = wallBoardItem("facility_directory", FACILITY_DIRECTORY, scenicSignItemProperties("facility_directory"));
 
-                @Override
-                protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
-                    return ((FacilityDirectoryBlock) getBlock()).placeWide(context, state);
-                }
-            });
+    private static RegistrySupplier<Item> wallBoardItem(String id, RegistrySupplier<Block> block, Item.Properties properties) {
+        return BLOCK_ITEMS.register(id, () -> new BlockItem(block.get(), properties) {
+            @Override protected boolean mustSurvive() { return false; }
+
+            @Override
+            protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+                return ((FacilityDirectoryBlock) getBlock()).placeBoard(context, state);
+            }
+        });
+    }
 
     public static final RegistrySupplier<Block> FLOOR_GUIDE = BLOCKS.register("floor_guide",
             () -> new FloorGuideBlock(BlockBehaviour.Properties.of().strength(0.15F).sound(net.minecraft.world.level.block.SoundType.WOOL)
@@ -1584,6 +1606,12 @@ public class ModBlocks {
                     }
                     if (!level.isClientSide()) {
                         guide.adjustLaneCount(remove ? -1 : 1);
+                        if (remove && !player.isCreative()) {
+                            var stack = getDefaultInstance();
+                            if (!player.getInventory().add(stack)) player.drop(stack, false);
+                        } else if (!remove) {
+                            context.getItemInHand().consume(1, player);
+                        }
                         playGuideSound(level, pos, remove);
                     }
                     return net.minecraft.world.InteractionResult.SUCCESS;
@@ -1614,7 +1642,7 @@ public class ModBlocks {
     public static final RegistrySupplier<Item> STOREFRONT_RECTANGLE_ITEM = registerStorefrontItem("storefront_rectangle", STOREFRONT_RECTANGLE);
 
     private static RegistrySupplier<Block> registerStorefront(String id, StorefrontSignBlock.Kind kind) {
-        return BLOCKS.register(id, () -> new StorefrontSignBlock(woodenSignProperties(id).dynamicShape(), kind));
+        return BLOCKS.register(id, () -> new StorefrontSignBlock(woodenSignProperties(id).strength(1.2F).dynamicShape(), kind));
     }
 
     private static RegistrySupplier<Item> registerStorefrontItem(String id, RegistrySupplier<Block> block) {

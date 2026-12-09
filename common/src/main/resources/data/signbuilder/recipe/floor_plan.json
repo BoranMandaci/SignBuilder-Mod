@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "III",
+    "PMP",
+    "PPP"
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "P": "minecraft:polished_deepslate",
+    "M": "minecraft:map"
+  },
+  "result": {
+    "id": "signbuilder:wayfinding_map",
+    "count": 1
+  }
+}

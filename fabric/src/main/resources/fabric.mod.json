@@ -17,6 +17,7 @@
   "environment": "*",
   "mixins": [
     "signbuilder.client.mixins.json",
+    "signbuilder.fabric.client.mixins.json",
     "signbuilder.mixins.json"
   ],
   "entrypoints": {

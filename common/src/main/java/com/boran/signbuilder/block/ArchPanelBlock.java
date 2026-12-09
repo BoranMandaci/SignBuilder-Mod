@@ -201,6 +201,12 @@ public final class ArchPanelBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        var structure = level.getBlockEntity(pos) instanceof ArchPanelEntity panel ? panel.structure() : SignStructure.WOOD;
+        return structure.miningProgress(state, player, level, pos);
+    }
+
+    @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = new ArrayList<>(super.getDrops(state, params));
         if (!drops.isEmpty() && params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof ArchPanelEntity panel) {

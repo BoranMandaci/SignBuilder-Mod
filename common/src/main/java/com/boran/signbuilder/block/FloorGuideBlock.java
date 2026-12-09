@@ -12,6 +12,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import java.util.List;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -84,6 +88,16 @@ public final class FloorGuideBlock extends Block implements EntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
+
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var item = ModBlocks.FLOOR_GUIDE_ITEM.get();
+        var drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof FloorGuideEntity guide) {
+            for (ItemStack stack : drops) if (stack.is(item)) stack.setCount(guide.laneCount());
+        }
+        return drops;
+    }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new FloorGuideEntity(pos, state); }

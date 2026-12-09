@@ -589,7 +589,7 @@ public class SignBlueprintItem extends Item {
     }
 
     // Use loose glyphs first, then the contents of cases in inventory order.
-    static ItemStack takeMaterials(Inventory inventory, Item item, int amount) {
+    public static ItemStack takeMaterials(Inventory inventory, Item item, int amount) {
         ItemStack representative = ItemStack.EMPTY;
         for (int i = 0; i < inventory.getContainerSize() && amount > 0; i++) {
             ItemStack stack = inventory.getItem(i);
@@ -614,7 +614,7 @@ public class SignBlueprintItem extends Item {
         return representative;
     }
 
-    static void sendMissingMaterialsMessage(Player player, Map<Item, Integer> missing) {
+    public static void sendMissingMaterialsMessage(Player player, Map<Item, Integer> missing) {
         MutableComponent msg = Component.translatable("message.signbuilder.blueprint.missing_materials")
                 .withStyle(ChatFormatting.RED)
                 .append(Component.literal(": ").withStyle(ChatFormatting.DARK_GRAY));

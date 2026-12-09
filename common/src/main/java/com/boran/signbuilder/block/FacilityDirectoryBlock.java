@@ -6,12 +6,16 @@ import com.mojang.serialization.MapCodec;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -33,9 +37,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock implements EntityBlock {
+public class FacilityDirectoryBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<FacilityDirectoryBlock> CODEC = simpleCodec(FacilityDirectoryBlock::new);
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
+    private static final String SAVED_TALL = "SavedTallDirectory";
     public static final int HORIZONTAL_HEIGHT = 84; // Render units per block: 128.
     private static final VoxelShape[][] SHAPES = new VoxelShape[Part.values().length][4];
 
@@ -43,7 +48,10 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
         SINGLE("single", 0, 0, false, false), BASE("base", 0, 0, false, true), TOP("top", 0, 1, false, true),
         WIDE("wide", 0, 0, true, false), WIDE_RIGHT("wide_right", 1, 0, true, false),
         LOWER_LEFT("lower_left", 0, 0, true, true), LOWER_RIGHT("lower_right", 1, 0, true, true),
-        UPPER_LEFT("upper_left", 0, 1, true, true), UPPER_RIGHT("upper_right", 1, 1, true, true);
+        UPPER_LEFT("upper_left", 0, 1, true, true), UPPER_RIGHT("upper_right", 1, 1, true, true),
+        MAP_BOTTOM_LEFT("map_bottom_left", 0, 0, true, true), MAP_BOTTOM_MIDDLE("map_bottom_middle", 1, 0, true, true),
+        MAP_BOTTOM_RIGHT("map_bottom_right", 2, 0, true, true), MAP_TOP_LEFT("map_top_left", 0, 1, true, true),
+        MAP_TOP_MIDDLE("map_top_middle", 1, 1, true, true), MAP_TOP_RIGHT("map_top_right", 2, 1, true, true);
 
         private final String id;
         private final int column;
@@ -61,7 +69,8 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
 
         public boolean wide() { return wide; }
         public boolean tall() { return tall; }
-        private boolean anchor() { return column == 0 && row == 0; }
+        public boolean extendedMap() { return ordinal() >= MAP_BOTTOM_LEFT.ordinal(); }
+        public boolean anchor() { return column == 0 && row == 0; }
 
         private BlockPos at(BlockPos anchor, Direction facing) {
             return anchor.relative(facing.getCounterClockWise(), column).above(row);
@@ -79,11 +88,18 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
     private static final List<Part> HORIZONTAL = List.of(Part.WIDE, Part.WIDE_RIGHT);
     private static final List<Part> VERTICAL = List.of(Part.LOWER_LEFT, Part.LOWER_RIGHT, Part.UPPER_LEFT, Part.UPPER_RIGHT);
 
+    private static final List<Part> EXTENDED_MAP = List.of(Part.MAP_BOTTOM_LEFT, Part.MAP_BOTTOM_MIDDLE, Part.MAP_BOTTOM_RIGHT,
+            Part.MAP_TOP_LEFT, Part.MAP_TOP_MIDDLE, Part.MAP_TOP_RIGHT);
+
     static {
         double horizontalHalfHeight = HORIZONTAL_HEIGHT / 16.0;
         for (Part part : Part.values()) {
             double minX = part.column == 0 ? 0.5 : 0;
             double maxX = part.wide && part.column == 0 ? 16 : 15.5;
+            if (part.extendedMap()) {
+                minX = part.column == 0 ? 4 : 0;
+                maxX = part.column == 2 ? 12 : 16;
+            }
             double minY = part.tall ? (part.row == 0 ? 1.375 : 0) : 8 - horizontalHalfHeight;
             double maxY = part.tall ? (part.row == 0 ? 16 : 14.625) : 8 + horizontalHalfHeight;
             for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -98,8 +114,12 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
     }
 
     public FacilityDirectoryBlock(Properties props) {
+        this(props, Part.WIDE);
+    }
+
+    protected FacilityDirectoryBlock(Properties props, Part initialPart) {
         super(props);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.SOUTH).setValue(PART, Part.WIDE));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.SOUTH).setValue(PART, initialPart));
     }
 
     @Override protected MapCodec<FacilityDirectoryBlock> codec() { return CODEC; }
@@ -115,15 +135,24 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
         if (!facing.getAxis().isHorizontal()) return null;
         Level level = context.getLevel();
         BlockPos anchor = context.getClickedPos();
-        BlockPos right = Part.WIDE_RIGHT.at(anchor, facing);
-        if (!backed(level, anchor, facing) || !canFill(level, right, facing, context.getPlayer())) return null;
-        return defaultBlockState().setValue(FACING, facing);
+        if (!backed(level, anchor, facing)) return null;
+        Part anchorPart = defaultBlockState().getValue(PART);
+        if (anchorPart == Part.WIDE && context.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getBoolean(SAVED_TALL)) anchorPart = Part.LOWER_LEFT;
+        for (Part part : footprint(anchorPart)) {
+            if (!part.anchor() && !canFill(level, part.at(anchor, facing), facing, context.getPlayer())) return null;
+        }
+        return defaultBlockState().setValue(FACING, facing).setValue(PART, anchorPart);
     }
 
-    public boolean placeWide(BlockPlaceContext context, BlockState state) {
+    public boolean placeBoard(BlockPlaceContext context, BlockState state) {
         BlockPos anchor = context.getClickedPos();
-        BlockPos right = Part.WIDE_RIGHT.at(anchor, state.getValue(FACING));
-        return apply(context.getLevel(), List.of(new Change(anchor, state), new Change(right, state.setValue(PART, Part.WIDE_RIGHT))));
+        Direction facing = state.getValue(FACING);
+        var changes = new ArrayList<Change>();
+        for (Part part : footprint(state.getValue(PART))) {
+            changes.add(new Change(part.at(anchor, facing), state.setValue(PART, part)));
+        }
+        return apply(context.getLevel(), changes);
     }
 
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {
@@ -154,6 +183,7 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
     }
 
     private static List<Part> footprint(Part part) {
+        if (part.extendedMap()) return EXTENDED_MAP;
         return part.wide ? (part.tall ? VERTICAL : HORIZONTAL) : (part.tall ? LEGACY_TALL : LEGACY_SINGLE);
     }
 
@@ -181,25 +211,29 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
     }
 
     public boolean canSetLayout(Level level, BlockPos anchor, BlockState state, Player player, boolean tall) {
-        return layoutChanges(level, anchor, state, player, tall) != null;
+        return layoutChanges(level, anchor, state, player, tall ? Part.LOWER_LEFT : Part.WIDE) != null;
     }
 
     public boolean setLayout(Level level, BlockPos anchor, Player player, boolean tall) {
-        List<Change> changes = layoutChanges(level, anchor, level.getBlockState(anchor), player, tall);
+        return setBoardPart(level, anchor, player, tall ? Part.LOWER_LEFT : Part.WIDE);
+    }
+
+    protected boolean setBoardPart(Level level, BlockPos anchor, Player player, Part target) {
+        List<Change> changes = layoutChanges(level, anchor, level.getBlockState(anchor), player, target);
         return changes != null && apply(level, changes);
     }
 
-    private List<Change> layoutChanges(Level level, BlockPos anchor, BlockState state, Player player, boolean tall) {
+    private List<Change> layoutChanges(Level level, BlockPos anchor, BlockState state, Player player, Part target) {
         if (!state.is(this) || !state.getValue(PART).anchor()) return null;
         Direction facing = state.getValue(FACING);
         List<Part> oldParts = footprint(state.getValue(PART));
-        List<Part> newParts = tall ? VERTICAL : HORIZONTAL;
+        List<Part> newParts = footprint(target);
         var changes = new ArrayList<Change>(4);
         for (Part part : oldParts) {
             BlockPos slot = part.at(anchor, facing);
             if (!level.hasChunkAt(slot) || !level.mayInteract(player, slot)
                     || !isPart(level.getBlockState(slot), facing, part)) return null;
-            if (part.row == 1 && !tall) changes.add(new Change(slot, Blocks.AIR.defaultBlockState()));
+            if (newParts.stream().noneMatch(next -> next.column == part.column && next.row == part.row)) changes.add(new Change(slot, Blocks.AIR.defaultBlockState()));
         }
         for (Part part : newParts) {
             BlockPos slot = part.at(anchor, facing);
@@ -230,6 +264,35 @@ public final class FacilityDirectoryBlock extends HorizontalDirectionalBlock imp
             change.state.updateNeighbourShapes(level, change.pos, UPDATE_CLIENTS);
         }
         return true;
+    }
+
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var drops = super.getDrops(state, params);
+        Part part = state.getValue(PART);
+        if (SilkSignDrop.preserve(drops, params, asItem())
+                && defaultBlockState().getValue(PART) == Part.WIDE && (part == Part.LOWER_LEFT || part == Part.BASE)) {
+            for (ItemStack drop : drops) {
+                if (drop.is(asItem())) CustomData.update(DataComponents.CUSTOM_DATA, drop, tag -> tag.putBoolean(SAVED_TALL, true));
+            }
+        }
+        return drops;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && !state.getValue(PART).anchor()) {
+            BlockPos root = anchor(pos, state);
+            BlockState rootState = level.getBlockState(root);
+            if (rootState.is(this) && rootState.getValue(PART).anchor() && level.mayInteract(player, root)
+                    && rootState.getValue(FACING) == state.getValue(FACING)) {
+                var entity = level.getBlockEntity(root);
+                if (level.destroyBlock(root, false, player) && !player.isCreative()) {
+                    Block.dropResources(rootState, level, root, entity, player, player.getMainHandItem());
+                }
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override

@@ -11,6 +11,7 @@ import com.boran.signbuilder.block.entity.FacilityDirectoryEntity;
 import com.boran.signbuilder.block.entity.GridSignBlockEntity;
 import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import com.boran.signbuilder.block.entity.SignpostArmEntity;
+import com.boran.signbuilder.block.entity.FloorPlanEntity;
 import com.boran.signbuilder.util.RainbowColorHelper;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -100,6 +101,7 @@ public final class ArchitecturalSignRenderer {
         if (entity instanceof ArchPanelEntity || entity instanceof SignpostArmEntity) {
             return new AABB(entity.getBlockPos()).inflate(MODEL_MARGIN);
         }
+        if (entity instanceof FloorPlanEntity map) return FloorPlanRenderer.bounds(map);
         if (entity instanceof FacilityDirectoryEntity directory && FacilityDirectoryRenderer.spansMultipleBlocks(directory)) {
             return FacilityDirectoryRenderer.bounds(directory);
         }
@@ -120,6 +122,11 @@ public final class ArchitecturalSignRenderer {
         switch (entity) {
             case ArchPanelEntity panel -> ARCH.render(level, panel, pose, worldBuffers, light);
             case SignpostArmEntity arm -> ARM.render(arm, pose, worldBuffers, light);
+            case FloorPlanEntity map -> {
+                if (dispatcher.getRenderer(map) instanceof FloorPlanRenderer renderer) {
+                    renderer.renderSurface(map, pose, worldBuffers, light, overlay);
+                }
+            }
             case FacilityDirectoryEntity directory -> {
                 if (dispatcher.getRenderer(directory) instanceof FacilityDirectoryRenderer renderer) {
                     renderer.renderSurface(directory, pose, worldBuffers, light, overlay);

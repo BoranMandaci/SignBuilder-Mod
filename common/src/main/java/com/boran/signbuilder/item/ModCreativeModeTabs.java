@@ -1,6 +1,8 @@
 package com.boran.signbuilder.item;
 
 import com.boran.signbuilder.block.ModBlocks;
+import com.boran.signbuilder.block.SignpostBlock;
+import com.boran.signbuilder.block.SignStructure;
 import dev.architectury.registry.CreativeTabRegistry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
@@ -29,12 +31,17 @@ public class ModCreativeModeTabs {
                         safeAccept(output, ModItems.LETTER_CASE);
                         safeAccept(output, ModBlocks.SIGN_PRESS_ITEM);
                         safeAccept(output, ModBlocks.BACKPLATE_ITEM);
-                        safeAccept(output, ModBlocks.SIGNPOST_ITEM);
+                        if (ModBlocks.SIGNPOST_ITEM.isPresent()) {
+                            for (SignStructure material : SignStructure.values()) {
+                                output.accept(SignpostBlock.withMaterial(new ItemStack(ModBlocks.SIGNPOST_ITEM.get()), material));
+                            }
+                        }
                         safeAccept(output, ModBlocks.SIGNPOST_ARM_ITEM);
                         safeAccept(output, ModBlocks.ARCH_PANEL_ITEM);
                         safeAccept(output, ModBlocks.FLOOR_GUIDE_ITEM);
                         safeAccept(output, ModBlocks.STOREFRONT_ROUND_ITEM);
         safeAccept(output, ModBlocks.FACILITY_DIRECTORY_ITEM);
+        safeAccept(output, ModBlocks.WAYFINDING_MAP_ITEM);
                         safeAccept(output, ModBlocks.LCD_SCREEN_ITEM);
                         safeAccept(output, ModItems.STORAGE_LINKER);
             

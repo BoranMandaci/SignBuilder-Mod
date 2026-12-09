@@ -37,3 +37,6 @@ config = "signbuilder.client.mixins.json"
 
 [[mixins]]
 config = "signbuilder.mixins.json"
+
+[[mixins]]
+config = "signbuilder.neoforge.client.mixins.json"

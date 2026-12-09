@@ -27,6 +27,7 @@ public class SignBuilderFabricClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(ModBlockEntities.FLOOR_GUIDE.get(), com.boran.signbuilder.client.render.FloorGuideRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.STOREFRONT_SIGN.get(), com.boran.signbuilder.client.render.StorefrontSignRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.FACILITY_DIRECTORY.get(), com.boran.signbuilder.client.render.FacilityDirectoryRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlockEntities.WAYFINDING_MAP.get(), com.boran.signbuilder.client.render.FloorPlanRenderer::new);
         BlockEntityRendererRegistry.register(ModBlockEntities.LCD_SCREEN_BLOCK_ENTITY.get(), com.boran.signbuilder.client.render.LcdScreenBlockEntityRenderer::new);
 
         for (var blockSupplier : ModBlocks.ALL_SIGN_BLOCKS) {

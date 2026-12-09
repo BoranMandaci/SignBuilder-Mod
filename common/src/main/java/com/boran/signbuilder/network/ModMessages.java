@@ -25,6 +25,8 @@ public class ModMessages {
                         CoveredFloorGuidePacket.CODEC, (packet, context) -> context.queue(() -> packet.handle(context))));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.Guide.TYPE, SignDisplayPackets.Guide.CODEC,
                 (packet, context) -> context.queue(() -> packet.handle(context)));
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.MapPlan.TYPE, SignDisplayPackets.MapPlan.CODEC,
+                (packet, context) -> context.queue(() -> packet.handle(context)));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.Directory.TYPE, SignDisplayPackets.Directory.CODEC,
                 (packet, context) -> context.queue(() -> packet.handle(context)));
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, SignDisplayPackets.Storefront.TYPE, SignDisplayPackets.Storefront.CODEC,

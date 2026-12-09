@@ -5,11 +5,16 @@ import com.boran.signbuilder.client.ClientHooks;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import java.util.List;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -175,6 +180,19 @@ public final class StorefrontSignBlock extends HorizontalDirectionalBlock implem
             case NORTH -> Shapes.box(z1, y1, 1 - x2, z2, y2, 1 - x1);
             default -> Shapes.box(x1, y1, z1, x2, y2, z2);
         };
+    }
+
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var drops = super.getDrops(state, params);
+        if (SilkSignDrop.preserve(drops, params, ModBlocks.STOREFRONT_ROUND_ITEM.get())) {
+            for (ItemStack drop : drops) {
+                if (drop.is(ModBlocks.STOREFRONT_ROUND_ITEM.get())) {
+                    drop.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(KIND, state));
+                }
+            }
+        }
+        return drops;
     }
 
     @Override

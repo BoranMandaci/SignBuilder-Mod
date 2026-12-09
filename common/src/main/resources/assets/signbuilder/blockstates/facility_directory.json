@@ -134,6 +134,96 @@
     "facing=east,part=upper_right": {
       "model": "signbuilder:block/facility_directory_upper_right",
       "y": 270
+    },
+    "facing=north,part=map_bottom_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 180
+    },
+    "facing=east,part=map_bottom_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 270
+    },
+    "facing=south,part=map_bottom_left": {
+      "model": "signbuilder:block/facility_directory_lower_left"
+    },
+    "facing=west,part=map_bottom_left": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 90
+    },
+    "facing=north,part=map_bottom_middle": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 180
+    },
+    "facing=east,part=map_bottom_middle": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 270
+    },
+    "facing=south,part=map_bottom_middle": {
+      "model": "signbuilder:block/facility_directory_lower_left"
+    },
+    "facing=west,part=map_bottom_middle": {
+      "model": "signbuilder:block/facility_directory_lower_left",
+      "y": 90
+    },
+    "facing=north,part=map_bottom_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 180
+    },
+    "facing=east,part=map_bottom_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 270
+    },
+    "facing=south,part=map_bottom_right": {
+      "model": "signbuilder:block/facility_directory_lower_right"
+    },
+    "facing=west,part=map_bottom_right": {
+      "model": "signbuilder:block/facility_directory_lower_right",
+      "y": 90
+    },
+    "facing=north,part=map_top_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 180
+    },
+    "facing=east,part=map_top_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 270
+    },
+    "facing=south,part=map_top_left": {
+      "model": "signbuilder:block/facility_directory_upper_left"
+    },
+    "facing=west,part=map_top_left": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 90
+    },
+    "facing=north,part=map_top_middle": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 180
+    },
+    "facing=east,part=map_top_middle": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 270
+    },
+    "facing=south,part=map_top_middle": {
+      "model": "signbuilder:block/facility_directory_upper_left"
+    },
+    "facing=west,part=map_top_middle": {
+      "model": "signbuilder:block/facility_directory_upper_left",
+      "y": 90
+    },
+    "facing=north,part=map_top_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 180
+    },
+    "facing=east,part=map_top_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 270
+    },
+    "facing=south,part=map_top_right": {
+      "model": "signbuilder:block/facility_directory_upper_right"
+    },
+    "facing=west,part=map_top_right": {
+      "model": "signbuilder:block/facility_directory_upper_right",
+      "y": 90
     }
   }
 }

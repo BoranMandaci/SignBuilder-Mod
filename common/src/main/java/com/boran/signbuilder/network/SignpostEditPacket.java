@@ -39,8 +39,10 @@ public record SignpostEditPacket(BlockPos pos, String text, int mark, int textCo
                 !player.canInteractWithBlock(pos, 1.0) || !player.level().hasChunkAt(pos) ||
                 !player.level().mayInteract(player, pos)) return;
         if (player.level().getBlockEntity(pos) instanceof SignpostArmEntity arm) {
-            arm.edit(text, SignpostArmEntity.Mark.fromId(mark), SignpostArmEntity.Arrow.fromId(arrow), textColor, boardColor, markAtTip,
-                    SignStructure.fromId(structure));
+            SignStructure requested = SignStructure.fromId(structure);
+            SignStructure previous = arm.structure();
+            if (requested != previous && !requested.payForChange(player, 1)) requested = previous;
+            arm.edit(text, SignpostArmEntity.Mark.fromId(mark), SignpostArmEntity.Arrow.fromId(arrow), textColor, boardColor, markAtTip, requested);
         }
     }
 }

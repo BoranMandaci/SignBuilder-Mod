@@ -1,21 +1,20 @@
 package com.boran.signbuilder.block;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import java.util.List;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -33,28 +32,25 @@ public final class SignpostBlock extends Block {
         builder.add(STRUCTURE);
     }
 
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown() || !player.getMainHandItem().isEmpty() || !player.mayBuild()
-                || !level.mayInteract(player, pos)) return InteractionResult.PASS;
-        SignStructure style = state.getValue(STRUCTURE).next();
-        if (!level.isClientSide()) {
-            level.setBlock(pos, state.setValue(STRUCTURE, style), UPDATE_ALL);
-            restyle(level, pos, Direction.UP, style);
-            restyle(level, pos, Direction.DOWN, style);
-            player.displayClientMessage(Component.translatable(style.labelKey()), true);
+    public static ItemStack withMaterial(ItemStack stack, SignStructure material) {
+        if (material != SignStructure.WOOD) {
+            stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(STRUCTURE, material));
         }
-        return InteractionResult.SUCCESS;
+        return stack;
     }
 
-    private void restyle(Level level, BlockPos start, Direction direction, SignStructure structure) {
-        BlockPos.MutableBlockPos current = start.mutable().move(direction);
-        while (!level.isOutsideBuildHeight(current)) {
-            BlockState state = level.getBlockState(current);
-            if (!state.is(this)) break;
-            level.setBlock(current, state.setValue(STRUCTURE, structure), UPDATE_ALL);
-            current.move(direction);
+    @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        return state.getValue(STRUCTURE).miningProgress(state, player, level, pos);
+    }
+
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var drops = super.getDrops(state, params);
+        for (ItemStack drop : drops) {
+            if (drop.is(asItem())) withMaterial(drop, state.getValue(STRUCTURE));
         }
+        return drops;
     }
 
     @Override
@@ -63,8 +59,8 @@ public final class SignpostBlock extends Block {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.signbuilder.signpost.structure").withStyle(net.minecraft.ChatFormatting.GRAY));
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+        return withMaterial(super.getCloneItemStack(level, pos, state, includeData), state.getValue(STRUCTURE));
     }
 
     @Override

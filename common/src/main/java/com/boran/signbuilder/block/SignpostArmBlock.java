@@ -5,10 +5,17 @@ import com.boran.signbuilder.client.ClientHooks;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import java.util.List;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -150,12 +157,39 @@ public final class SignpostArmBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        BlockPos root = state.getValue(TIP) ? pos.relative(state.getValue(HorizontalDirectionalBlock.FACING).getOpposite()) : pos;
+        var structure = level.getBlockEntity(root) instanceof SignpostArmEntity arm ? arm.structure() : SignStructure.WOOD;
+        return structure.miningProgress(state, player, level, pos);
+    }
+
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof SignpostArmEntity arm) {
+            for (ItemStack drop : drops) {
+                if (drop.is(ModBlocks.SIGNPOST_ARM_ITEM.get())) arm.structure().setDropAppearance(drop, "signpost_arm");
+            }
+        }
+        return drops;
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SignpostArmEntity arm) {
+            var structure = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).get(SignpostBlock.STRUCTURE);
+            if (structure != null) arm.edit(arm.text(), arm.mark(), arm.arrow(), arm.textColor(), arm.boardColor(), arm.markAtTip(), structure);
+        }
+    }
+
+    @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.isCreative() && state.getValue(TIP)) {
+        if (!level.isClientSide() && state.getValue(TIP)) {
             BlockPos root = pos.relative(state.getValue(HorizontalDirectionalBlock.FACING).getOpposite());
             BlockState rootState = level.getBlockState(root);
             if (rootState.is(this) && !rootState.getValue(TIP)) {
-                level.setBlock(root, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.destroyBlock(root, !player.isCreative(), player);
             }
         }
         return super.playerWillDestroy(level, pos, state, player);

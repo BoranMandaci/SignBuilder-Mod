@@ -60,6 +60,10 @@ public class ModBlockEntities {
     public static final RegistrySupplier<BlockEntityType<FloorGuideEntity>> FLOOR_GUIDE =
             BLOCK_ENTITIES.register("floor_guide", () -> new BlockEntityType<>(FloorGuideEntity::new, Set.of(ModBlocks.FLOOR_GUIDE.get())));
 
+    public static final RegistrySupplier<BlockEntityType<FloorPlanEntity>> WAYFINDING_MAP =
+            BLOCK_ENTITIES.register("wayfinding_map", () -> new BlockEntityType<>(FloorPlanEntity::new,
+                    Set.of(ModBlocks.WAYFINDING_MAP.get())));
+
     public static final RegistrySupplier<BlockEntityType<FacilityDirectoryEntity>> FACILITY_DIRECTORY =
             BLOCK_ENTITIES.register("facility_directory", () -> new BlockEntityType<>(FacilityDirectoryEntity::new,
                     Set.of(ModBlocks.FACILITY_DIRECTORY.get())));
