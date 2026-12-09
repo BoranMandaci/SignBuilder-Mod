@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "signbuilder:wayfinding_map"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:any_of",
+          "terms": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:wayfinding_map",
+              "properties": {
+                "part": "lower_left"
+              }
+            },
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:wayfinding_map",
+              "properties": {
+                "part": "map_bottom_left"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

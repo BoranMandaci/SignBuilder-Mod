@@ -31,3 +31,12 @@ type = "required"
 versionRange = "[13.0,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[mixins]]
+config = "signbuilder.client.mixins.json"
+
+[[mixins]]
+config = "signbuilder.mixins.json"
+
+[[mixins]]
+config = "signbuilder.neoforge.client.mixins.json"

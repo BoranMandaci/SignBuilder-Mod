@@ -137,7 +137,7 @@ public class StorageLinkerItem extends Item {
     }
 
     private static Component resolveBlockDisplayName(Block block) {
-        if (block == null) return Component.literal("Storage");
+        if (block == null) return Component.translatable("tooltip.signbuilder.storage_linker.storage");
         Item blockItem = block.asItem();
         if (blockItem != null && blockItem != Items.AIR) {
             Component itemName = blockItem.getName(new ItemStack(blockItem));
@@ -390,7 +390,7 @@ public class StorageLinkerItem extends Item {
                     String blockId = getLinkedBlockId(stack);
                     ResourceLocation rl = blockId.isEmpty() ? null : ResourceLocation.tryParse(blockId);
                     Block block = (rl != null && BuiltInRegistries.BLOCK.containsKey(rl)) ? BuiltInRegistries.BLOCK.get(rl) : null;
-                    displayType = block != null ? resolveBlockDisplayName(block) : Component.literal("Storage");
+                    displayType = block != null ? resolveBlockDisplayName(block) : Component.translatable("tooltip.signbuilder.storage_linker.storage");
                 }
                 tooltip.add(Component.translatable("tooltip.signbuilder.storage_linker.target",
                         displayType, pos.getX(), pos.getY(), pos.getZ())

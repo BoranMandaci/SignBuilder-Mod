@@ -147,6 +147,8 @@ public class BlueprintTextC2SPacket implements CustomPacketPayload {
 
             if (stack.getItem() instanceof SignBlueprintItem) {
                 net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, t -> {
+                    t.remove(com.boran.signbuilder.item.ArchBlueprint.MODE);
+                    com.boran.signbuilder.item.ArchBlueprint.reset(t);
                     t.putString("BlueprintText", this.text);
                     if (!this.backText.isEmpty()) {
                         t.putString("BlueprintBackText", this.backText);

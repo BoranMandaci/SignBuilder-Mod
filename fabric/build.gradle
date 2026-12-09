@@ -12,6 +12,9 @@ architectury {
 }
 
 loom {
+    mixin {
+        useLegacyMixinAp = false
+    }
     // accessWidenerPath = project(":common").loom.accessWidenerPath
 }
 

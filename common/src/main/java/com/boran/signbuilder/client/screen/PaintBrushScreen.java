@@ -19,10 +19,8 @@ public class PaintBrushScreen extends Screen {
     private int startY;
     private int gridWidth;
     private int gridHeight;
-    private int gridColumns;
-    private int matBtnWidth;
-    private int matBtnX;
-    private int dynamicPadding = 18;
+    private int customLabelY;
+    private int panelWidth;
     private boolean isSmartFillEnabled;
 
     public PaintBrushScreen() {
@@ -60,136 +58,65 @@ public class PaintBrushScreen extends Screen {
             customColors = brush.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getIntArray("CustomColors");
         }
 
-        int totalElements = 16 + 1 + customColors.length + 1;
-        int maxAvailableHeight = this.height - 120;
-        int maxAvailableWidth = this.width - 40;
-        int preferredColumns = Math.max(4, Math.min(8, (totalElements + 3) / 4));
-        int buttonSize = 8;
-        int spacing = 2;
-        this.gridColumns = 4;
-
-        for (int columns = 4; columns <= preferredColumns; columns++) {
-            int candidateSize = 26;
-            int candidateSpacing = 8;
-            int rows = (totalElements + columns - 1) / columns;
-
-            while (candidateSize > 8) {
-                int candidateWidth = candidateSize * columns + candidateSpacing * (columns - 1);
-                int candidateHeight = candidateSize * rows + candidateSpacing * (rows - 1);
-                if (candidateWidth <= maxAvailableWidth && candidateHeight <= maxAvailableHeight) break;
-                candidateSize--;
-                candidateSpacing = Math.max(2, candidateSize / 3);
-            }
-
-            if (candidateSize > buttonSize) {
-                buttonSize = candidateSize;
-                spacing = candidateSpacing;
-                this.gridColumns = columns;
-            }
-            if (candidateSize >= 18) break;
+        int columns = this.width >= 240 ? 8 : 4;
+        int standardRows = 16 / columns;
+        int customRows = (customColors.length + 2 + columns - 1) / columns;
+        int buttonSize = 24;
+        int spacing = 4;
+        while (buttonSize > 8 && ((standardRows + customRows) * (buttonSize + spacing) + 94 > height
+                || columns * (buttonSize + spacing) + 24 > width)) {
+            buttonSize--;
+            spacing = Math.max(2, buttonSize / 6);
         }
 
-        int totalRows = (totalElements + this.gridColumns - 1) / this.gridColumns;
-        this.dynamicPadding = Math.min(14, buttonSize);
-        gridWidth = (buttonSize * this.gridColumns) + (spacing * (this.gridColumns - 1));
-        gridHeight = (buttonSize * totalRows) + (spacing * (totalRows - 1));
+        int step = buttonSize + spacing;
+        gridWidth = columns * step - spacing;
+        gridHeight = (standardRows + customRows) * step - 2 * spacing + 20;
+        panelWidth = Math.min(width - 8, Math.max(212, gridWidth + 24));
+        startX = (width - gridWidth) / 2;
+        startY = (height - gridHeight + 6) / 2;
+        customLabelY = startY + standardRows * step - spacing + 3;
 
-        startX = (this.width - gridWidth) / 2;
-        startY = (this.height - (gridHeight + 40)) / 2;
-
-        int currentIndex = 0;
-        for (int i = 0; i < 16; i++) {
-            int row = currentIndex / this.gridColumns; int col = currentIndex % this.gridColumns;
-            this.addRenderableWidget(new ColorButton(startX + (col * (buttonSize + spacing)), startY + (row * (buttonSize + spacing)), buttonSize, buttonSize, colorNames[i], colorCodes[i], i));
-            currentIndex++;
+        for (int i = 0; i < colorCodes.length; i++) {
+            int x = startX + i % columns * step;
+            int y = startY + i / columns * step;
+            addRenderableWidget(new ColorButton(x, y, buttonSize, buttonSize, colorNames[i], colorCodes[i], i));
         }
 
-        int rRow = currentIndex / this.gridColumns; int rCol = currentIndex % this.gridColumns;
-        this.addRenderableWidget(new RainbowButton(startX + (rCol * (buttonSize + spacing)), startY + (rRow * (buttonSize + spacing)), buttonSize, buttonSize));
-        currentIndex++;
-
-        for (int customColor : customColors) {
-            int cRow = currentIndex / this.gridColumns; int cCol = currentIndex % this.gridColumns;
-            this.addRenderableWidget(new CustomColorButton(startX + (cCol * (buttonSize + spacing)), startY + (cRow * (buttonSize + spacing)), buttonSize, buttonSize, customColor, this));
-            currentIndex++;
+        int customY = customLabelY + 17;
+        addRenderableWidget(new RainbowButton(startX, customY, buttonSize, buttonSize));
+        for (int i = 0; i < customColors.length; i++) {
+            int index = i + 1;
+            addRenderableWidget(new CustomColorButton(startX + index % columns * step, customY + index / columns * step,
+                    buttonSize, buttonSize, customColors[i], this));
         }
+        int addIndex = customColors.length + 1;
+        addRenderableWidget(new AddColorButton(startX + addIndex % columns * step, customY + addIndex / columns * step,
+                buttonSize, buttonSize, this));
 
-        int pRow = currentIndex / this.gridColumns; int pCol = currentIndex % this.gridColumns;
-        this.addRenderableWidget(new AddColorButton(startX + (pCol * (buttonSize + spacing)), startY + (pRow * (buttonSize + spacing)), buttonSize, buttonSize, this));
-
-        Component matText = Component.translatable("gui.signbuilder.select_material");
-        matBtnWidth = Math.min(Math.max(0, this.width - 32), Math.max(gridWidth, this.font.width(matText) + 24));
-        matBtnX = (this.width - matBtnWidth) / 2;
-        int matBtnY = startY + gridHeight + 15;
-
-        this.addRenderableWidget(new FlatMaterialButton(matBtnX, matBtnY, matBtnWidth, 20, this));
-    }
-
-
-    @Override
-    public void renderBackground(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        addRenderableWidget(new SignBuilderUi.ActionButton(startX, startY + gridHeight + 8, gridWidth, 20,
+                Component.translatable("gui.signbuilder.select_material"), true,
+                () -> Minecraft.getInstance().setScreen(new MaterialPickerScreen(this))));
     }
 
     @Override
-    public void render(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
-        super.renderBackground(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
-        pGuiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-        int panelLeft = Math.min(startX, matBtnX) - dynamicPadding;
-        int panelRight = Math.max(startX + gridWidth, matBtnX + matBtnWidth) + dynamicPadding;
-        int panelTop = startY - dynamicPadding;
-        int panelBottom = startY + gridHeight + 45 + dynamicPadding;
-
-        SignBuilderUi.drawPanel(pGuiGraphics, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop);
-        SignBuilderUi.drawHeader(pGuiGraphics, this.font, panelLeft, panelTop - 23, panelRight - panelLeft,
-                this.title, null);
-
-        super.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
-
-        drawSmartFillIndicator(pGuiGraphics, panelRight - 20, panelTop + 5, pMouseX, pMouseY);
-
-        int escY = Math.min(this.height - 15, panelBottom + (dynamicPadding > 10 ? 10 : 4));
-        SignBuilderUi.drawCenteredStringNoShadow(pGuiGraphics, this.font, Component.translatable("gui.signbuilder.press_esc"), this.width / 2, escY, 0x666666);
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
 
-    private void drawSmartFillIndicator(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
-        int color = isSmartFillEnabled ? 0xFF00FF00 : 0xFFFF0000;
-        int glowColor = isSmartFillEnabled ? 0x6600FF00 : 0x66FF0000;
-
-        graphics.fill(x - 2, y - 2, x + 6, y + 6, 0xFF111111);
-        graphics.fill(x - 1, y - 1, x + 5, y + 5, 0xFF333333);
-
-        graphics.fill(x - 1, y - 1, x + 5, y + 5, glowColor);
-        graphics.fill(x, y, x + 4, y + 4, color);
-        graphics.fill(x, y, x + 2, y + 2, 0xAAFFFFFF); 
-
-        if (mouseX >= x - 2 && mouseX <= x + 6 && mouseY >= y - 2 && mouseY <= y + 6) {
-            Component sfPrefix = Component.translatable("gui.signbuilder.smart_fill");
-            Component sfState = Component.translatable(this.isSmartFillEnabled ? "gui.signbuilder.on" : "gui.signbuilder.off")
-                    .withStyle(isSmartFillEnabled ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED);
-            graphics.renderTooltip(this.font, sfPrefix.copy().append(": ").append(sfState), mouseX, mouseY);
-        }
-    }
-
-    private static class FlatMaterialButton extends AbstractButton {
-        private final Screen parent;
-        public FlatMaterialButton(int x, int y, int width, int height, Screen parent) {
-            super(x, y, width, height, Component.translatable("gui.signbuilder.select_material"));
-            this.parent = parent;
-        }
-        @Override
-        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fillGradient(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height,
-                    this.isHoveredOrFocused() ? 0xFF465260 : 0xFF303844, 0xFF1C222A);
-            graphics.renderOutline(this.getX() - 1, this.getY() - 1, this.width + 2, this.height + 2,
-                    this.isHoveredOrFocused() ? SignBuilderUi.ACCENT : 0xFF657181);
-            SignBuilderUi.drawCenteredStringNoShadow(graphics, Minecraft.getInstance().font, this.getMessage(), this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, SignBuilderUi.TEXT);
-        }
-        @Override
-        public void onPress() { Minecraft.getInstance().setScreen(new MaterialPickerScreen(parent)); }
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) { this.defaultButtonNarrationText(output); }
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        int panelX = (width - panelWidth) / 2;
+        int panelY = startY - 44;
+        Component smartFill = Component.translatable("gui.signbuilder.smart_fill").copy().append(" · ")
+                .append(Component.translatable(isSmartFillEnabled ? "gui.signbuilder.on" : "gui.signbuilder.off"));
+        SignBuilderUi.drawPanel(graphics, panelX, panelY, panelWidth, gridHeight + 80);
+        SignBuilderUi.drawHeader(graphics, font, panelX + 1, panelY + 1, panelWidth - 2, title, smartFill);
+        SignBuilderUi.drawSectionLabel(graphics, font, Component.translatable("gui.signbuilder.palette.standard"),
+                startX, startY - 16, gridWidth);
+        SignBuilderUi.drawSectionLabel(graphics, font, Component.translatable("gui.signbuilder.palette.custom"),
+                startX, customLabelY, gridWidth);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private static class ColorButton extends AbstractButton {

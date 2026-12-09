@@ -1,0 +1,52 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "signbuilder:facility_directory"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:any_of",
+          "terms": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:facility_directory",
+              "properties": {
+                "part": "single"
+              }
+            },
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:facility_directory",
+              "properties": {
+                "part": "base"
+              }
+            },
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:facility_directory",
+              "properties": {
+                "part": "wide"
+              }
+            },
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "signbuilder:facility_directory",
+              "properties": {
+                "part": "lower_left"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

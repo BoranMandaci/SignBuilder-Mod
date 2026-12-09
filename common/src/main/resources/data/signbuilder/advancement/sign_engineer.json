@@ -116,6 +116,8 @@
               "signbuilder:symbol_skull",
               "signbuilder:symbol_key",
               "signbuilder:symbol_lock",
+              "signbuilder:symbol_cutlery",
+              "signbuilder:symbol_accessibility",
               "signbuilder:symbol_trophy",
               "signbuilder:symbol_lightning",
               "signbuilder:symbol_dollar",

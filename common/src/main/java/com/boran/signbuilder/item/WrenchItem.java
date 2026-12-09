@@ -7,6 +7,7 @@ import dev.architectury.utils.EnvExecutor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -222,6 +224,27 @@ public class WrenchItem extends Item {
             return InteractionResult.PASS;
         }
 
+        if (level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.ArchPanelEntity arch) {
+            if (player == null || arch.placement() == null || tagData.getInt("ActiveTab") != 0) return InteractionResult.PASS;
+            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                if (player.isShiftKeyDown()) {
+                    CompoundTag copied = ArchLighting.copyConfiguration(server, arch);
+                    CustomData.update(DataComponents.CUSTOM_DATA, stack, current -> current.merge(copied));
+                    int mode = copied.getInt("WrenchMode");
+                    player.displayClientMessage(Component.translatable("message.signbuilder.wrench.mode_copied")
+                            .append(Component.translatable(mode == -1 ? "gui.signbuilder.wrench.mode.turn_off" : getModeTranslationKey(mode))), true);
+                } else {
+                    if (!ArchLighting.apply(server, arch, player, tagData)) return InteractionResult.FAIL;
+                    if (!player.isCreative()) {
+                        stack.hurtAndBreak(1, player, pContext.getHand() == InteractionHand.MAIN_HAND
+                                ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+                    }
+                }
+                level.playSound(null, pos, SoundEvents.COPPER_HIT, SoundSource.BLOCKS, 1.0F, 1.5F);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         if (clickedBlock.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock && level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
             return handleGridSignWrench(level, pos, clickedBlock, gridBe, player, stack, pContext);
         }
@@ -239,6 +262,7 @@ public class WrenchItem extends Item {
                         t.putBoolean("DetectsMonsters", letterEntity.doesDetectMonsters());
                         t.putBoolean("DetectsAnimals", letterEntity.doesDetectAnimals());
                         t.putInt("ButtonMode", letterEntity.getButtonMode());
+                        t.putInt("ButtonPulseTicks", letterEntity.getButtonPulseTicks());
                         t.putBoolean("SyncWord", letterEntity.isSyncWord());
                         t.putString("PinCode", letterEntity.getPinCode());
                         t.putInt("CustomLightOnTicks", letterEntity.getCustomLightOnTicks());
@@ -261,7 +285,7 @@ public class WrenchItem extends Item {
 
             if (!level.isClientSide()) {
                 int mode = 0; boolean isSmartFill = false; boolean detectsMonsters = true; boolean detectsAnimals = false;
-                int buttonMode = 0; boolean syncWord = false; int activeTab = 0;
+                int buttonMode = 0; int buttonPulseTicks = 0; boolean syncWord = false; int activeTab = 0;
                 int customLightOnTicks = 10; int customLightOffTicks = 10;
                 int customLightType = 0; int customLightRange = 8; int customLightOffRange = 8; int customLightCloseDelayTicks = 0; boolean customLightNightOnly = true;
                 boolean customLightPlayers = true; boolean customLightLowPower = false; boolean customLightLookOnly = true;
@@ -274,6 +298,7 @@ public class WrenchItem extends Item {
                     if (tag.contains("DetectsMonsters")) detectsMonsters = tag.getBoolean("DetectsMonsters");
                     if (tag.contains("DetectsAnimals")) detectsAnimals = tag.getBoolean("DetectsAnimals");
                     if (tag.contains("ButtonMode")) buttonMode = tag.getInt("ButtonMode");
+                    buttonPulseTicks = Math.clamp(tag.getInt("ButtonPulseTicks"), 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS);
                     if (tag.contains("SyncWord")) syncWord = tag.getBoolean("SyncWord");
                     if (tag.contains("ActiveTab")) activeTab = tag.getInt("ActiveTab");
                     if (tag.contains("PinCode")) pinCode = tag.getString("PinCode");
@@ -332,7 +357,7 @@ public class WrenchItem extends Item {
                         return InteractionResult.PASS;
                     }
                     if (buttonMode == 3 || isSmartFill || syncWord) {
-                        applyButtonModeToConnected(level, targetPos, player, stack, pContext.getHand(), buttonMode, syncWord, pinCode);
+                        applyButtonModeToConnected(level, targetPos, player, stack, pContext.getHand(), buttonMode, syncWord, pinCode, buttonPulseTicks);
                     } else {
                         if (letterEntity.getButtonMode() == 2 && letterEntity.isPressed()) {
                             if (letterEntity.getButtonMode() != buttonMode || letterEntity.isSyncWord() != syncWord) {
@@ -344,7 +369,8 @@ public class WrenchItem extends Item {
                             }
                         }
 
-                        boolean noChange = letterEntity.getButtonMode() == buttonMode && letterEntity.isSyncWord() == syncWord && letterEntity.getPinCode().equals(pinCode);
+                        boolean noChange = letterEntity.getButtonMode() == buttonMode && letterEntity.isSyncWord() == syncWord && letterEntity.getPinCode().equals(pinCode)
+                                && (buttonMode != 1 || letterEntity.getButtonPulseTicks() == buttonPulseTicks);
                         if (noChange) {
                             return InteractionResult.sidedSuccess(level.isClientSide());
                         }
@@ -353,6 +379,7 @@ public class WrenchItem extends Item {
                             stack.hurtAndBreak(1, player, pContext.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
                         }
                         letterEntity.setButtonMode(buttonMode);
+                        if (buttonMode == 1) letterEntity.setButtonPulseTicks(buttonPulseTicks);
                         letterEntity.setSyncWord(syncWord);
                         letterEntity.setPinCode(pinCode);
                         letterEntity.setChanged();
@@ -459,7 +486,7 @@ public class WrenchItem extends Item {
         };
     }
 
-    private void applyButtonModeToConnected(Level level, BlockPos startPos, Player player, ItemStack stack, InteractionHand hand, int buttonMode, boolean syncWord, String pinCode) {
+    private void applyButtonModeToConnected(Level level, BlockPos startPos, Player player, ItemStack stack, InteractionHand hand, int buttonMode, boolean syncWord, String pinCode, int buttonPulseTicks) {
         List<BlockPos> targets = getConnectedBlocks(level, startPos);
         int blocksModified = 0; int failedDurability = 0; int failedActiveToggle = 0;
         int currentDamage = stack.getDamageValue(); int maxDamage = stack.getMaxDamage();
@@ -483,11 +510,13 @@ public class WrenchItem extends Item {
                 }
             }
 
-            if (letter.getButtonMode() == buttonMode && letter.isSyncWord() == syncWord && letter.getPinCode().equals(pinCode)) {
+            if (letter.getButtonMode() == buttonMode && letter.isSyncWord() == syncWord && letter.getPinCode().equals(pinCode)
+                    && (buttonMode != 1 || letter.getButtonPulseTicks() == buttonPulseTicks)) {
                 continue;
             }
 
             letter.setButtonMode(buttonMode);
+            if (buttonMode == 1) letter.setButtonPulseTicks(buttonPulseTicks);
             letter.setSyncWord(syncWord);
             letter.setPinCode(pinCode);
             letter.setChanged();

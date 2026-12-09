@@ -1,6 +1,8 @@
 package com.boran.signbuilder.item;
 
 import com.boran.signbuilder.block.ModBlocks;
+import com.boran.signbuilder.block.SignpostBlock;
+import com.boran.signbuilder.block.SignStructure;
 import dev.architectury.registry.CreativeTabRegistry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
@@ -26,8 +28,20 @@ public class ModCreativeModeTabs {
                         safeAccept(output, ModItems.PAINT_BRUSH);
                         safeAccept(output, ModItems.WRENCH);
                         safeAccept(output, ModItems.SIGN_BLUEPRINT);
+                        safeAccept(output, ModItems.LETTER_CASE);
                         safeAccept(output, ModBlocks.SIGN_PRESS_ITEM);
                         safeAccept(output, ModBlocks.BACKPLATE_ITEM);
+                        if (ModBlocks.SIGNPOST_ITEM.isPresent()) {
+                            for (SignStructure material : SignStructure.values()) {
+                                output.accept(SignpostBlock.withMaterial(new ItemStack(ModBlocks.SIGNPOST_ITEM.get()), material));
+                            }
+                        }
+                        safeAccept(output, ModBlocks.SIGNPOST_ARM_ITEM);
+                        safeAccept(output, ModBlocks.ARCH_PANEL_ITEM);
+                        safeAccept(output, ModBlocks.FLOOR_GUIDE_ITEM);
+                        safeAccept(output, ModBlocks.STOREFRONT_ROUND_ITEM);
+        safeAccept(output, ModBlocks.FACILITY_DIRECTORY_ITEM);
+        safeAccept(output, ModBlocks.WAYFINDING_MAP_ITEM);
                         safeAccept(output, ModBlocks.LCD_SCREEN_ITEM);
                         safeAccept(output, ModItems.STORAGE_LINKER);
             
@@ -81,6 +95,7 @@ public class ModCreativeModeTabs {
                                 "symbol_asterisk", "symbol_checkmark", "symbol_infinity",
                                 "symbol_circle", "symbol_diamond", "symbol_note", "symbol_note_double",
                                 "symbol_skull", "symbol_key", "symbol_lock", "symbol_trophy", "symbol_lightning",
+                                "symbol_cutlery", "symbol_accessibility",
                                 "symbol_dollar", "symbol_euro", "symbol_pound", "symbol_yen", "symbol_tl",
                                 "symbol_bitcoin"
                         };

@@ -1,0 +1,17 @@
+{
+  "parent": "signbuilder:block/signpost_metal",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  }
+}

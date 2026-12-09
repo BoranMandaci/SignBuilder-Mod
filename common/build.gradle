@@ -3,6 +3,9 @@ architectury {
 }
 
 loom {
+    mixin {
+        useLegacyMixinAp = false
+    }
     // accessWidenerPath = file("src/main/resources/examplemod.accesswidener")
 }
 

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.boran.signbuilder.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SignBreakParticlesMixin",
+    "LetterCaseMouseActionsMixin",
+    "LetterCaseMouseActionsMixin$SlotAccess",
+    "SignpostArmPickMixin",
+    "CoveredFloorGuideClientChunksMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

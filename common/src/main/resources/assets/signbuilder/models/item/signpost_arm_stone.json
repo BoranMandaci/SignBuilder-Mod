@@ -1,0 +1,23 @@
+{
+  "parent": "signbuilder:block/signpost_arm",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "textures": {
+    "frame": "minecraft:block/stone_bricks",
+    "wood": "signbuilder:block/sign_arm_stone_face",
+    "band": "minecraft:block/stone_bricks",
+    "particle": "minecraft:block/stone_bricks"
+  }
+}

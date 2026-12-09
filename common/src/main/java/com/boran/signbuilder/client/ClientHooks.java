@@ -11,8 +11,40 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 public class ClientHooks {
+    public static com.boran.signbuilder.block.entity.FloorGuideEntity coveredFloorGuide(
+            net.minecraft.world.level.Level level, BlockPos pos) {
+        if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel client)) return null;
+        return com.boran.signbuilder.client.render.CoveredFloorGuideRenderer.lookup(client, pos);
+    }
+    public static void openFloorGuide(com.boran.signbuilder.block.entity.FloorGuideEntity guide) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FloorGuideScreen(guide));
+    }
+
+    public static void openFloorPlan(com.boran.signbuilder.block.entity.FloorPlanEntity map) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FloorPlanScreen(map));
+    }
+
+    public static void openFacilityDirectory(com.boran.signbuilder.block.entity.FacilityDirectoryEntity directory) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.FacilityDirectoryScreen(directory));
+    }
+
+    public static void openStorefrontSign(com.boran.signbuilder.block.entity.StorefrontSignEntity sign, boolean rear) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.StorefrontSignScreen(sign, rear));
+    }
+
     public static void openBlueprintScreen(String text) {
-        Minecraft.getInstance().setScreen(new BlueprintScreen(text));
+        Minecraft mc = Minecraft.getInstance();
+        BlueprintScreen blueprint = new BlueprintScreen(text);
+        ItemStack held = mc.player.getMainHandItem();
+        if (!(held.getItem() instanceof com.boran.signbuilder.item.SignBlueprintItem)) held = mc.player.getOffhandItem();
+        var tag = held.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        mc.setScreen(tag.getInt(com.boran.signbuilder.item.ArchBlueprint.MODE) > 0
+                ? new com.boran.signbuilder.client.screen.ArchBlueprintScreen(blueprint) : blueprint);
+    }
+
+    public static void openSignpostArm(com.boran.signbuilder.block.entity.SignpostArmEntity arm) {
+        Minecraft.getInstance().setScreen(new com.boran.signbuilder.client.screen.SignpostArmScreen(arm));
     }
 
     public static void openPaintBrushScreen() {

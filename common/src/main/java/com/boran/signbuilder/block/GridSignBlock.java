@@ -34,6 +34,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.storage.loot.LootParams;
 import org.jetbrains.annotations.Nullable;
@@ -113,19 +115,36 @@ public class GridSignBlock extends Block implements EntityBlock {
         Direction facing = state.getValue(FACING);
 
         if (level.getBlockEntity(pos) instanceof GridSignBlockEntity gridBe && gridBe.hasBackplate()) {
-            return BackplateBlock.calculateShape(face, facing, gridBe.getFacingRotation());
+
+            return Shapes.or(BackplateBlock.calculateShape(face, facing, gridBe.getFacingRotation()),
+                    LetterBlock.getGridBackGlyphShape(gridBe.getBackGlyph(), face, facing, gridBe.getFacingRotation()));
+
         }
 
         if (face == AttachFace.FLOOR) return FLOOR_AABB;
         if (face == AttachFace.CEILING) return CEILING_AABB;
 
-        return switch (facing) {
+
+
+        VoxelShape wall = switch (facing) {
+
             case NORTH -> WALL_NORTH;
             case SOUTH -> WALL_SOUTH;
             case EAST -> WALL_EAST;
             case WEST -> WALL_WEST;
             default -> WALL_NORTH;
         };
+        double glassOffset = GlassSignMount.offset(level, pos, state);
+        return wall.move(facing.getStepX() * glassOffset, 0, facing.getStepZ() * glassOffset);
+
+    }
+
+
+
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        if (GlassSignMount.isPaneMount(level, pos, state)) return Shapes.empty();
+        return super.getBlockSupportShape(state, level, pos);
     }
 
     public record GridHitRay(double u, double v, boolean isBack) {}

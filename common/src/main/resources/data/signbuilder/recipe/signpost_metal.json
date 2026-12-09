@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " S ",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "signbuilder:signpost",
+    "count": 4,
+    "components": {
+      "minecraft:block_state": {
+        "structure": "metal"
+      },
+      "minecraft:custom_model_data": 1
+    }
+  }
+}

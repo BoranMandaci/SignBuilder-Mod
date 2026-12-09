@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_paper": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [{ "items": "minecraft:paper" }]
+      }
+    },
+    "has_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "signbuilder:letter_case" }
+    }
+  },
+  "requirements": [["has_paper", "has_recipe"]],
+  "rewards": { "recipes": ["signbuilder:letter_case"] }
+}

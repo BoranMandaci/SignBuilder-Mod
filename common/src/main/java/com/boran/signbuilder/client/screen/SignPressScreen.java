@@ -6,12 +6,16 @@ import com.boran.signbuilder.network.SignPressCraftC2SPacket;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -24,7 +28,7 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
     private final int visibleRows = 3;
     private String selectedBlock = "";
 
-    private final List<String> allBlocks = List.of(
+    private static final List<String> ALL_BLOCKS = List.of(
             "backplate",
             "letter_a", "letter_b", "letter_c", "letter_d", "letter_e", "letter_f", "letter_g", "letter_h", "letter_i", "letter_j", "letter_k", "letter_l", "letter_m", "letter_n", "letter_o", "letter_p", "letter_q", "letter_r", "letter_s", "letter_t", "letter_u", "letter_v", "letter_w", "letter_x", "letter_y", "letter_z",
             "letter_a_de", "letter_c_tr", "letter_g_tr", "letter_i_tr", "letter_o_tr", "letter_s_tr", "letter_u_tr", "letter_eszett",
@@ -41,34 +45,77 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
             "symbol_asterisk", "symbol_checkmark", "symbol_infinity",
             "symbol_circle", "symbol_diamond", "symbol_note", "symbol_note_double",
             "symbol_skull", "symbol_key", "symbol_lock", "symbol_trophy", "symbol_lightning",
+            "symbol_cutlery", "symbol_accessibility",
             "symbol_dollar", "symbol_euro", "symbol_pound", "symbol_yen", "symbol_tl",
             "symbol_bitcoin"
     );
 
+    private List<String> visibleBlocks = ALL_BLOCKS;
+    private EditBox searchBox;
+    private String recipeFilter = "";
+    private int unfilteredRow;
+    private final ItemStack concreteIcon = new ItemStack(Items.WHITE_CONCRETE);
+
     public SignPressScreen(SignPressMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 166;
+        this.imageHeight = SignPressMenu.HOTBAR_TOP + 24;
     }
 
     @Override
     protected void init() {
         super.init();
-        this.startIndex = 0;
-        this.scrollOffs = 0.0F;
+        searchBox = new EditBox(font, leftPos + 94, topPos + 4, 71, 11, Component.translatable("itemGroup.search"));
+        searchBox.setBordered(false);
+        searchBox.setHint(Component.translatable("itemGroup.search"));
+        searchBox.setMaxLength(40);
+        searchBox.setValue(recipeFilter);
+        searchBox.setResponder(ignored -> updateSearch());
+        addRenderableWidget(searchBox);
+    }
+
+    private void updateSearch() {
+        // EditBox also notifies its responder when the caret moves.
+        String search = SignBuilderUi.normalizeSearch(searchBox.getValue());
+        String oldSearch = SignBuilderUi.normalizeSearch(recipeFilter);
+        recipeFilter = searchBox.getValue();
+        if (search.equals(oldSearch)) {
+            return;
+        }
+        if (oldSearch.isEmpty()) {
+            unfilteredRow = startIndex / columns;
+        }
+        visibleBlocks = search.isEmpty() ? ALL_BLOCKS : ALL_BLOCKS.stream()
+                .filter(id -> SignBuilderUi.matchesSearch(search, id, Component.translatable("block.signbuilder." + id)))
+                .toList();
+        int row = search.isEmpty() ? Math.min(unfilteredRow, getOffs()) : 0;
+        startIndex = row * columns;
+        scrollOffs = getOffs() == 0 ? 0.0F : (float) row / getOffs();
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchBox.isFocused() && keyCode != GLFW.GLFW_KEY_ESCAPE && keyCode != GLFW.GLFW_KEY_TAB) {
+            searchBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     protected int getOffs() {
-        return (allBlocks.size() + columns - 1) / columns - visibleRows;
+        return Math.max(0, (visibleBlocks.size() + columns - 1) / columns - visibleRows);
     }
 
     private boolean isScrollBarActive() {
-        return allBlocks.size() > 12;
+        return visibleBlocks.size() > 12;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         this.scrolling = false;
+        if (searchBox.isFocused() && !searchBox.isMouseOver(mouseX, mouseY)) {
+            setFocused(null);
+        }
 
         if (this.isScrollBarActive()) {
             int scrollX = this.leftPos + 122;
@@ -89,12 +136,12 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
 
             for (int i = 0; i < 12; i++) {
                 int blockIndex = this.startIndex + i;
-                if (blockIndex < allBlocks.size()) {
+                if (blockIndex < visibleBlocks.size()) {
                     int slotX = startX + (i % columns) * 18;
                     int slotY = startY + (i / columns) * 18;
 
                     if (mouseX >= slotX && mouseX < slotX + 18 && mouseY >= slotY && mouseY < slotY + 18) {
-                        this.selectedBlock = allBlocks.get(blockIndex);
+                        this.selectedBlock = visibleBlocks.get(blockIndex);
 
                         boolean isShift = Screen.hasShiftDown();
 
@@ -156,12 +203,12 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
         int startY = topPos + 16;
         for (int i = 0; i < 12; i++) {
             int blockIndex = this.startIndex + i;
-            if (blockIndex < allBlocks.size()) {
+            if (blockIndex < visibleBlocks.size()) {
                 int slotX = startX + (i % columns) * 18;
                 int slotY = startY + (i / columns) * 18;
 
                 if (mouseX >= slotX && mouseX < slotX + 18 && mouseY >= slotY && mouseY < slotY + 18) {
-                    String blockName = allBlocks.get(blockIndex);
+                    String blockName = visibleBlocks.get(blockIndex);
                     ItemStack itemStack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("signbuilder", blockName)));
                     guiGraphics.renderTooltip(this.font, itemStack, mouseX, mouseY);
                 }
@@ -173,8 +220,9 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         SignBuilderUi.drawPanel(guiGraphics, leftPos, topPos, imageWidth, imageHeight);
 
-        guiGraphics.fillGradient(leftPos + 4, topPos + 4, leftPos + imageWidth - 4, topPos + 14, 0xFF343F4E, 0xFF252D38);
-        guiGraphics.fill(leftPos + 4, topPos + 4, leftPos + 6, topPos + 14, SignBuilderUi.ACCENT);
+        SignBuilderUi.drawHeader(guiGraphics, font, leftPos + 1, topPos + 1, imageWidth - 2, 14,
+                Component.empty(), null, SignBuilderUi.ACCENT);
+        SignBuilderUi.drawInset(guiGraphics, leftPos + 90, topPos + 2, 78, 13, searchBox.isFocused());
 
         drawDarkSlot(guiGraphics, leftPos + 25, topPos + 34, 18, 18);
         drawDarkSlot(guiGraphics, leftPos + 138, topPos + 29, 26, 26);
@@ -189,8 +237,8 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
 
             drawDarkSlot(guiGraphics, slotX, slotY, 18, 18);
 
-            if (blockIndex < allBlocks.size()) {
-                String blockName = allBlocks.get(blockIndex);
+            if (blockIndex < visibleBlocks.size()) {
+                String blockName = visibleBlocks.get(blockIndex);
 
                 if (blockName.equals(this.selectedBlock)) {
                     guiGraphics.fill(slotX, slotY, slotX + 18, slotY + 18, 0x88FFC857);
@@ -204,6 +252,11 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
                     guiGraphics.fill(slotX + 1, slotY + 1, slotX + 17, slotY + 17, 0x38FFFFFF);
                 }
             }
+        }
+
+        if (visibleBlocks.isEmpty()) {
+            SignBuilderUi.drawControlLabel(guiGraphics, font, Component.translatable("gui.signbuilder.search.empty"),
+                    startX, startY, 72, 54, SignBuilderUi.MUTED);
         }
 
         int scrollX = leftPos + 122;
@@ -226,27 +279,32 @@ public class SignPressScreen extends AbstractContainerScreen<SignPressMenu> {
             guiGraphics.fill(scrollX + 2, thumbY + 9, scrollX + 5, thumbY + 10, 0xFF4A4D53);
         }
 
+        int recipeY = topPos + 77;
+        SignBuilderUi.drawInset(guiGraphics, leftPos + 8, recipeY, imageWidth - 16, 24, false);
+        guiGraphics.renderItem(concreteIcon, leftPos + 12, recipeY + 4);
+        Component recipe = Component.literal(SignPressMenu.CONCRETE_PER_SIGN + " × ")
+                .append(concreteIcon.getHoverName()).append(" → 1");
+        SignBuilderUi.drawText(guiGraphics, font, recipe, leftPos + 33, recipeY + 3, imageWidth - 46, SignBuilderUi.TEXT);
+        SignBuilderUi.drawText(guiGraphics, font, Component.translatable("gui.signbuilder.press.craft_max_hint"),
+                leftPos + 33, recipeY + 13, imageWidth - 46, SignBuilderUi.MUTED);
+
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                drawDarkSlot(guiGraphics, leftPos + 7 + col * 18, topPos + 83 + row * 18, 18, 18);
+                drawDarkSlot(guiGraphics, leftPos + 7 + col * 18, topPos + SignPressMenu.INVENTORY_TOP - 1 + row * 18, 18, 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            drawDarkSlot(guiGraphics, leftPos + 7 + col * 18, topPos + 141, 18, 18);
+            drawDarkSlot(guiGraphics, leftPos + 7 + col * 18, topPos + SignPressMenu.HOTBAR_TOP - 1, 18, 18);
         }
     }
 
     private void drawDarkSlot(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-        guiGraphics.fill(x, y, x + width, y + height, 0xFF171D25);
-        guiGraphics.fill(x, y, x + width, y + 1, 0xFF0C1015);
-        guiGraphics.fill(x, y, x + 1, y + height, 0xFF0C1015);
-        guiGraphics.fill(x, y + height - 1, x + width, y + height, 0xFF566273);
-        guiGraphics.fill(x + width - 1, y, x + width, y + height, 0xFF566273);
+        SignBuilderUi.drawInset(guiGraphics, x, y, width, height, false);
     }
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        guiGraphics.drawString(this.font, this.title, 8, 6, SignBuilderUi.TEXT, false);
-        guiGraphics.drawString(this.font, this.playerInventoryTitle, 8, 73, SignBuilderUi.MUTED, false);
+        SignBuilderUi.drawText(guiGraphics, font, title, 8, 4, 78, SignBuilderUi.TEXT);
+        guiGraphics.drawString(this.font, this.playerInventoryTitle, 8, SignPressMenu.INVENTORY_TOP - 11, SignBuilderUi.MUTED, false);
     }
 }

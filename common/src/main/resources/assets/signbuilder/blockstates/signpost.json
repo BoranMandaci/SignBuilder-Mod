@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "structure=wood": {
+      "model": "signbuilder:block/signpost"
+    },
+    "structure=metal": {
+      "model": "signbuilder:block/signpost_metal"
+    },
+    "structure=stone": {
+      "model": "signbuilder:block/signpost_stone"
+    },
+    "structure=copper": {
+      "model": "signbuilder:block/signpost_copper"
+    }
+  }
+}

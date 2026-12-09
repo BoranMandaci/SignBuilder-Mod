@@ -350,13 +350,12 @@ public class LetterRenderCache {
                 backCenterLocalX = (float) bOffsets[0];
                 backCenterLocalZ = (float) bOffsets[1];
             } else {
-                float shift = 1.0f;
-                float clearance = hasBackplate ? (1.05f / 16.0f) : 0f;
+                float shift = size + (hasBackplate ? (float) LetterBlock.REAR_WALL_GLYPH_CLEARANCE : 0.0f);
                 switch (facing.getOpposite()) {
-                    case NORTH -> backWallTransZ = (-shift - clearance) / modelScale;
-                    case SOUTH -> backWallTransZ = (shift + clearance) / modelScale;
-                    case WEST  -> backWallTransX = (-shift - clearance) / modelScale;
-                    case EAST  -> backWallTransX = (shift + clearance) / modelScale;
+                    case NORTH -> backWallTransZ = -shift / modelScale;
+                    case SOUTH -> backWallTransZ = shift / modelScale;
+                    case WEST  -> backWallTransX = -shift / modelScale;
+                    case EAST  -> backWallTransX = shift / modelScale;
                 }
             }
             hasBackGlyph = true;
