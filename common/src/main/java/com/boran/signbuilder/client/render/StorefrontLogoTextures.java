@@ -28,9 +28,8 @@ public final class StorefrontLogoTextures {
         }
         int size = logo.size();
         var image = new NativeImage(size, size, true);
-        int[] pixels = logo.art().copyPixels(logo.art().blocksWide(), logo.art().blocksHigh());
         for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) image.setPixel(x, y, pixels[y * size + x]);
+            for (int x = 0; x < size; x++) image.setPixel(x, y, key.pixelAt(x, y));
         }
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("signbuilder", "storefront_logo/" + nextId++);
         manager.register(id, new DynamicTexture(image));

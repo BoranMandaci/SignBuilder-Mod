@@ -21,16 +21,20 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import org.joml.Matrix4f;
 
+import java.util.HashMap;
+import java.util.Map;
 
 public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScreenBlockEntity> {
 
     private static final class LcdRenderTypes extends net.minecraft.client.renderer.RenderStateShard {
+        private static final Map<ResourceLocation, RenderType> ART_TYPES = new HashMap<>();
         private static final RenderType CANVAS = RenderType.create(
                 "signbuilder_lcd_canvas",
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
@@ -51,6 +55,23 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
 
         private LcdRenderTypes(String name, Runnable setupState, Runnable clearState) {
             super(name, setupState, clearState);
+        }
+
+        private static RenderType art(ResourceLocation id) {
+            return ART_TYPES.computeIfAbsent(id, texture -> RenderType.create(
+                    "signbuilder_lcd_art",
+                    com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+                    256, false, false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_TEXT_SHADER)
+                            .setTextureState(new TextureStateShard(texture, net.minecraft.util.TriState.FALSE, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setLightmapState(LIGHTMAP)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .setCullState(NO_CULL)
+                            .createCompositeState(false)));
         }
     }
 
@@ -408,14 +429,29 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
     private static void drawPixelArt(PoseStack poseStack, MultiBufferSource buffers, LcdPixelArt art, int blocksWide,
                                      int blocksHigh, float left, float right, float top, float bottom, int light) {
         if (art.isEmpty()) return;
-        VertexConsumer canvas = buffers.getBuffer(LcdRenderTypes.CANVAS);
         Matrix4f matrix = poseStack.last().pose();
-        float pixelWidth = (right - left) / (blocksWide * LcdPixelArt.TILE_SIZE);
-        float pixelHeight = (bottom - top) / (blocksHigh * LcdPixelArt.TILE_SIZE);
-        art.forEachRun(blocksWide, blocksHigh, (column, row, length, ink) ->
-                coloredQuad(canvas, matrix, left + column * pixelWidth, top + row * pixelHeight,
-                        left + (column + length) * pixelWidth, top + (row + 1) * pixelHeight, 0.095f, ink, light));
-        if (buffers instanceof MultiBufferSource.BufferSource batch) batch.endBatch(LcdRenderTypes.CANVAS);
+        if (!(buffers instanceof MultiBufferSource.BufferSource batch)) {
+            VertexConsumer canvas = buffers.getBuffer(LcdRenderTypes.CANVAS);
+            float pixelWidth = (right - left) / (blocksWide * LcdPixelArt.TILE_SIZE);
+            float pixelHeight = (bottom - top) / (blocksHigh * LcdPixelArt.TILE_SIZE);
+            art.forEachRun(blocksWide, blocksHigh, (column, row, length, ink) ->
+                    coloredQuad(canvas, matrix, left + column * pixelWidth, top + row * pixelHeight,
+                            left + (column + length) * pixelWidth, top + (row + 1) * pixelHeight, 0.095f, ink, light));
+            return;
+        }
+        int visibleWidth = Math.min(blocksWide, art.blocksWide());
+        int visibleHeight = Math.min(blocksHigh, art.blocksHigh());
+        float endX = left + (right - left) * visibleWidth / blocksWide;
+        float endY = top + (bottom - top) * visibleHeight / blocksHigh;
+        float u = (float) visibleWidth / art.blocksWide();
+        float v = (float) visibleHeight / art.blocksHigh();
+        RenderType type = LcdRenderTypes.art(LcdArtTextures.get(art));
+        VertexConsumer canvas = batch.getBuffer(type);
+        canvas.addVertex(matrix, left, endY, 0.095f).setColor(-1).setUv(0, v).setLight(light);
+        canvas.addVertex(matrix, endX, endY, 0.095f).setColor(-1).setUv(u, v).setLight(light);
+        canvas.addVertex(matrix, endX, top, 0.095f).setColor(-1).setUv(u, 0).setLight(light);
+        canvas.addVertex(matrix, left, top, 0.095f).setColor(-1).setUv(0, 0).setLight(light);
+        batch.endBatch(type);
     }
 
     private static double textPixelsPerSecond(int speed) {

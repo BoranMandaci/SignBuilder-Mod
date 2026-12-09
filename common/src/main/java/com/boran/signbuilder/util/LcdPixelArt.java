@@ -2,6 +2,7 @@ package com.boran.signbuilder.util;
 
 import net.minecraft.nbt.CompoundTag;
 
+import java.util.Arrays;
 import java.util.Base64;
 
 public final class LcdPixelArt {
@@ -14,29 +15,28 @@ public final class LcdPixelArt {
     private final int blocksWide;
     private final int blocksHigh;
     private final int[] pixels;
-    private final boolean hasInk;
     private byte[] packedForStorage;
     private boolean compressedStorage;
 
     public LcdPixelArt(int blocksWide, int blocksHigh, int[] pixels) {
         this.blocksWide = blocksWide;
         this.blocksHigh = blocksHigh;
-        this.pixels = pixels.clone();
-        boolean ink = false;
-        for (int pixel : pixels) {
-            if (pixel != 0) {
-                ink = true;
-                break;
-            }
-        }
-        hasInk = ink;
+        // Transparent pixels after the final stroke do not need backing storage.
+        int used = pixels.length;
+        while (used > 0 && pixels[used - 1] == 0) used--;
+        this.pixels = Arrays.copyOf(pixels, used);
     }
 
     public int blocksWide() { return blocksWide; }
     public int blocksHigh() { return blocksHigh; }
 
+    public int pixelAt(int x, int y) {
+        int index = y * blocksWide * TILE_SIZE + x;
+        return index < pixels.length ? pixels[index] : 0;
+    }
+
     public boolean isEmpty() {
-        return !hasInk;
+        return pixels.length == 0;
     }
 
     public int[] copyPixels(int width, int height) {
@@ -44,16 +44,18 @@ public final class LcdPixelArt {
         int stride = blocksWide * TILE_SIZE;
         int newStride = width * TILE_SIZE;
         int span = Math.min(stride, newStride);
-        for (int y = 0; y < Math.min(blocksHigh, height) * TILE_SIZE; y++) {
-            System.arraycopy(pixels, y * stride, result, y * newStride, span);
+        int rows = Math.min(blocksHigh, height) * TILE_SIZE;
+        for (int y = 0, start = 0; y < rows && start < pixels.length; y++, start += stride) {
+            System.arraycopy(pixels, start, result, y * newStride, Math.min(span, pixels.length - start));
         }
         return result;
     }
 
     // Separate opacity bits keep an all-opaque 32 x 32-block canvas below the payload limit.
     private byte[] pack() {
-        int rgbSize = pixels.length * 3;
-        byte[] bytes = new byte[rgbSize + pixels.length / 8];
+        int count = blocksWide * blocksHigh * TILE_SIZE * TILE_SIZE;
+        int rgbSize = count * 3;
+        byte[] bytes = new byte[rgbSize + count / 8];
         for (int i = 0; i < pixels.length; i++) {
             int color = pixels[i];
             if (color == 0) continue;
@@ -188,11 +190,12 @@ public final class LcdPixelArt {
         int stride = blocksWide * TILE_SIZE;
         int visibleWidth = Math.min(stride, width * TILE_SIZE);
         int visibleHeight = Math.min(blocksHigh, height) * TILE_SIZE;
-        for (int y = 0; y < visibleHeight; y++) {
-            for (int x = 0; x < visibleWidth;) {
+        for (int y = 0, row = 0; y < visibleHeight && row < pixels.length; y++, row += stride) {
+            int end = Math.min(visibleWidth, pixels.length - row);
+            for (int x = 0; x < end;) {
                 int start = x;
-                int color = pixels[y * stride + x++];
-                while (x < visibleWidth && pixels[y * stride + x] == color) x++;
+                int color = pixels[row + x++];
+                while (x < end && pixels[row + x] == color) x++;
                 if (color != 0) consumer.draw(start, y, x - start, color);
             }
         }

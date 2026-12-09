@@ -55,6 +55,7 @@ public final class ArchitecturalSignRenderer {
     private static final int RENDER_DISTANCE = 64;
     private static final int LETTER_RENDER_DISTANCE = 128;
     private static final double MODEL_MARGIN = 1.1;
+    private static final int CHUNK_RENDER_MARGIN = 3;
     private static final Arch ARCH = new Arch();
     private static final Arm ARM = new Arm();
     private static MultiBufferSource.BufferSource worldBuffers;
@@ -73,7 +74,13 @@ public final class ArchitecturalSignRenderer {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 var chunk = chunks.getChunk(x, z, ChunkStatus.FULL, false);
-                if (chunk == null) continue;
+                if (chunk == null || chunk.getBlockEntities().isEmpty()) continue;
+                int blockX = SectionPos.sectionToBlockCoord(x);
+                int blockZ = SectionPos.sectionToBlockCoord(z);
+                // Include signs whose geometry extends past the edge of their owning chunk.
+                if (!frustum.isVisible(new AABB(blockX - CHUNK_RENDER_MARGIN, level.getMinY() - CHUNK_RENDER_MARGIN,
+                        blockZ - CHUNK_RENDER_MARGIN, blockX + 16 + CHUNK_RENDER_MARGIN,
+                        level.getMaxY() + 1 + CHUNK_RENDER_MARGIN, blockZ + 16 + CHUNK_RENDER_MARGIN))) continue;
                 for (var entity : chunk.getBlockEntities().values()) {
                     if (entity.isRemoved()) continue;
                     int range = entity instanceof LetterBlockEntity ? LETTER_RENDER_DISTANCE : RENDER_DISTANCE;

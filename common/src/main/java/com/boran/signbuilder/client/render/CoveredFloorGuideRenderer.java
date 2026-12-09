@@ -4,6 +4,7 @@ import com.boran.signbuilder.block.ModBlocks;
 import com.boran.signbuilder.block.entity.FloorGuideEntity;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,8 +23,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class CoveredFloorGuideRenderer {
-    private static final Map<Long, Map<BlockPos, Entry>> GUIDES = new HashMap<>();
-    private record Entry(FloorGuideEntity guide, boolean restored) {}
+    private static final Long2ObjectOpenHashMap<Map<BlockPos, Entry>> GUIDES = new Long2ObjectOpenHashMap<>();
+    private record Entry(FloorGuideEntity guide, boolean restored, AABB bounds) {}
     private static ClientLevel world;
     private static FloorGuideRenderer renderer;
     private static MultiBufferSource.BufferSource buffers;
@@ -52,7 +53,8 @@ public final class CoveredFloorGuideRenderer {
         var guide = new FloorGuideEntity(pos, ModBlocks.FLOOR_GUIDE.get().defaultBlockState());
         guide.setLevel(level);
         guide.loadWithComponents(data, level.registryAccess());
-        GUIDES.computeIfAbsent(chunk, key -> new HashMap<>()).put(pos, new Entry(guide, restored));
+        GUIDES.computeIfAbsent(chunk, (long key) -> new HashMap<>())
+                .put(pos, new Entry(guide, restored, new AABB(pos).inflate(0.5)));
     }
 
     public static void forget(ChunkPos chunk) { GUIDES.remove(chunk.toLong()); }
@@ -68,8 +70,10 @@ public final class CoveredFloorGuideRenderer {
         world(level);
         if (level == null || pose == null || frustum == null || GUIDES.isEmpty()) return;
         var eye = camera.getPosition();
-        for (int x = SectionPos.posToSectionCoord(eye.x - 64); x <= SectionPos.posToSectionCoord(eye.x + 64); x++) {
-            for (int z = SectionPos.posToSectionCoord(eye.z - 64); z <= SectionPos.posToSectionCoord(eye.z + 64); z++) {
+        int maxX = SectionPos.posToSectionCoord(eye.x + 64);
+        int maxZ = SectionPos.posToSectionCoord(eye.z + 64);
+        for (int x = SectionPos.posToSectionCoord(eye.x - 64); x <= maxX; x++) {
+            for (int z = SectionPos.posToSectionCoord(eye.z - 64); z <= maxZ; z++) {
                 var entries = GUIDES.get(ChunkPos.asLong(x, z));
                 if (entries == null || !level.getChunkSource().hasChunk(x, z)) continue;
                 var iterator = entries.entrySet().iterator();
@@ -82,7 +86,7 @@ public final class CoveredFloorGuideRenderer {
                         if (cached.restored()) iterator.remove();
                         continue;
                     }
-                    if (pos.distToCenterSqr(eye) > 4096 || !frustum.isVisible(new AABB(pos).inflate(0.5))) continue;
+                    if (pos.distToCenterSqr(eye) > 4096 || !frustum.isVisible(cached.bounds())) continue;
                     if (renderer == null) renderer = new FloorGuideRenderer(Minecraft.getInstance().font);
                     if (buffers == null) buffers = MultiBufferSource.immediate(new ByteBufferBuilder(8192));
                     pose.pushPose();
