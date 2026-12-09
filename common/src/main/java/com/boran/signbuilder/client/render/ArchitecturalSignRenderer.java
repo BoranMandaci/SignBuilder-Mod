@@ -47,7 +47,6 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
 
-import java.util.Locale;
 
 public final class ArchitecturalSignRenderer {
     static final BlockState WOOD = Blocks.SPRUCE_PLANKS.defaultBlockState();
@@ -357,12 +356,7 @@ public final class ArchitecturalSignRenderer {
             if (!(glyph.getItem() instanceof BlockItem item) || !(item.getBlock() instanceof LetterBlock)) return;
             CompoundTag tag = glyph.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
             int color = tag.contains("RGBColor") ? tag.getInt("RGBColor") : 0xFFFFFF;
-            SignMaterial material = SignMaterial.DEFAULT;
-            if (tag.contains("SavedMaterial")) {
-                try {
-                    material = SignMaterial.valueOf(tag.getString("SavedMaterial").toUpperCase(Locale.ROOT));
-                } catch (IllegalArgumentException ignored) {}
-            }
+            SignMaterial material = LetterBlock.getGlyphMaterial(glyph);
             pose.pushPose();
             archGlyphPose(pose, right, panel.center(), panel.slope(), panel.curvature(), panel.archSpan(), 0.131F, rear);
             if (material != SignMaterial.DEFAULT || color == 0) color = 0xFFFFFF;

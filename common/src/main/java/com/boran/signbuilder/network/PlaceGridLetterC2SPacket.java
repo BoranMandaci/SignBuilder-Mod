@@ -8,11 +8,16 @@ import com.boran.signbuilder.block.entity.GridSignBlockEntity;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -52,6 +57,10 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
         Player player = context.getPlayer();
         Level level = player.level();
         if (level == null || !level.isLoaded(pos)) return;
+
+        ItemStack mainHand = player.getMainHandItem();
+        ItemStack usedStack = matchesGlyph(mainHand) ? mainHand : player.getOffhandItem();
+        if (!matchesGlyph(usedStack)) return;
 
         BlockState targetState = level.getBlockState(pos);
         if (targetState.getBlock() instanceof LetterBlock) return;
@@ -332,26 +341,25 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
                 gridBe.setFrontGlyphGlowInked(false);
             }
 
-            ItemStack mainHand = player.getMainHandItem();
-            ItemStack usedStack = ItemStack.EMPTY;
-            if (mainHand.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof LetterBlock) {
-                usedStack = mainHand;
-            } else {
-                ItemStack offHand = player.getOffhandItem();
-                if (offHand.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof LetterBlock) {
-                    usedStack = offHand;
-                }
-            }
-            net.minecraft.nbt.CompoundTag beTag = usedStack.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-            boolean itemGlowInked = beTag != null && beTag.getBoolean("IsGlowInked");
+            CompoundTag glyphData = usedStack.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+            int color = glyphData != null && glyphData.contains("RGBColor") ? glyphData.getInt("RGBColor") : 0xFFFFFF;
+            boolean rainbow = glyphData != null && glyphData.getBoolean("IsRainbow");
+            boolean glowInked = glyphData != null && glyphData.getBoolean("IsGlowInked");
+            SignMaterial material = LetterBlock.getGlyphMaterial(usedStack);
+            gridBe.setCell(col, row, gridSize, isBack, character, material, color, rainbow, 0, glowInked);
 
-            gridBe.setCell(col, row, gridSize, isBack, character, SignMaterial.DEFAULT, 0xFFFFFF, false, 0, itemGlowInked);
-
-            if (!player.isCreative() && !usedStack.isEmpty()) {
+            if (!player.isCreative()) {
                 usedStack.shrink(1);
             }
 
             level.playSound(null, targetPos, targetState.getSoundType().getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.8F);
         }
+    }
+
+    private boolean matchesGlyph(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item)
+                || !(item.getBlock() instanceof LetterBlock glyph)) return false;
+        var id = BuiltInRegistries.BLOCK.getKey(glyph);
+        return id.getNamespace().equals("signbuilder") && id.getPath().equals(character);
     }
 }

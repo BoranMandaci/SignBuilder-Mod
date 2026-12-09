@@ -114,7 +114,7 @@ public class PaintBrushItem extends Item {
         if (blockEntity instanceof com.boran.signbuilder.block.entity.ArchPanelEntity panel && player != null) {
             boolean rear = com.boran.signbuilder.block.ArchPanelBlock.rearSide(state, pos, context.getClickedFace(), player.getEyePosition());
             ItemStack glyph = panel.glyph(rear);
-            return glyph.isEmpty() ? InteractionResult.PASS : paintArchGlyph(panel, glyph, player, stack, context);
+            return glyph.isEmpty() ? InteractionResult.PASS : paintArchGlyph(panel, rear, glyph, player, stack, context);
         }
 
         if (state.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock && blockEntity instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
@@ -185,7 +185,7 @@ public class PaintBrushItem extends Item {
 
         SignMaterial currentMat;
         if (targetBackGlyph) {
-            currentMat = getBackGlyphMaterial(letterEntity.getBackGlyph());
+            currentMat = LetterBlock.getGlyphMaterial(letterEntity.getBackGlyph());
         } else if (targetBackplate) {
             currentMat = isBackFace ? letterEntity.getBackplateBackMaterial() : letterEntity.getBackplateFrontMaterial();
         } else {
@@ -249,31 +249,33 @@ public class PaintBrushItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    private InteractionResult paintArchGlyph(com.boran.signbuilder.block.entity.ArchPanelEntity panel,
+    private InteractionResult paintArchGlyph(com.boran.signbuilder.block.entity.ArchPanelEntity panel, boolean rear,
                                             ItemStack glyph, Player player, ItemStack brush, UseOnContext context) {
         Level level = context.getLevel();
+        if (!player.mayBuild() || !level.mayInteract(player, panel.getBlockPos())) return InteractionResult.FAIL;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        var paint = brush.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        var style = glyph.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
-                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (player != null && player.isShiftKeyDown()) {
+        var paint = brush.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        SignMaterial currentMaterial = LetterBlock.getGlyphMaterial(glyph);
+        if (player.isShiftKeyDown()) {
+            var style = glyph.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
             int sampled = style.getBoolean("IsRainbow") ? -1 : style.contains("RGBColor") ? style.getInt("RGBColor") : 0xFFFFFF;
-            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                    brush, data -> data.putInt("SelectedColor", sampled));
+            CustomData.update(DataComponents.CUSTOM_DATA, brush, data -> {
+                data.putInt("SelectedColor", sampled);
+                if (currentMaterial == SignMaterial.DEFAULT) data.remove("SelectedMaterial");
+                else data.putString("SelectedMaterial", currentMaterial.getSerializedName());
+            });
             player.displayClientMessage(Component.translatable("message.signbuilder.color_copied"), true);
             return InteractionResult.SUCCESS;
         }
-        int color = paint.getInt("SelectedColor");
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
-                glyph, data -> {
-                    data.putString("id", "signbuilder:letter_block_entity");
-                    data.putBoolean("IsRainbow", color == -1);
-                    if (color != -1) data.putInt("RGBColor", getActualHexColor(color));
-                });
-        panel.refresh();
+        boolean hasMaterial = paint.contains("SelectedMaterial");
+        SignMaterial material = hasMaterial ? parseMaterial(paint.getString("SelectedMaterial")) : null;
+        if (hasMaterial && !tryConsumeMaterial(player, currentMaterial, material, 1)) {
+            player.displayClientMessage(Component.translatable("message.signbuilder.missing_material").withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        panel.setGlyph(rear, applyToGlyph(glyph, material, paint.getInt("SelectedColor"), hasMaterial));
         level.playSound(null, panel.getBlockPos(), SoundEvents.DYE_USE, SoundSource.BLOCKS, 1F, 1F);
-        if (player != null && !player.isCreative()) {
+        if (!player.isCreative()) {
             brush.hurtAndBreak(1, player, context.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
                     ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
         }
@@ -341,18 +343,6 @@ public class PaintBrushItem extends Item {
         }
         entity.setChanged();
         entity.sync();
-    }
-
-    private SignMaterial getBackGlyphMaterial(ItemStack glyph) {
-        CompoundTag blockEntityTag = glyph.getOrDefault(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        if (blockEntityTag.contains("SavedMaterial")) {
-            return parseMaterial(blockEntityTag.getString("SavedMaterial"));
-        }
-        net.minecraft.world.item.component.BlockItemStateProperties stateProps = glyph.get(net.minecraft.core.component.DataComponents.BLOCK_STATE);
-        if (stateProps != null) {
-            return SignMaterial.DEFAULT;
-        }
-        return SignMaterial.DEFAULT;
     }
 
     private ItemStack applyToGlyph(ItemStack glyph, @Nullable SignMaterial newMaterial, int selectedColor, boolean hasMaterial) {
@@ -445,7 +435,7 @@ public class PaintBrushItem extends Item {
             SignMaterial currentMat;
             if (targetBackGlyph) {
                 if (letterEntity.getBackGlyph().isEmpty()) continue;
-                currentMat = getBackGlyphMaterial(letterEntity.getBackGlyph());
+                currentMat = LetterBlock.getGlyphMaterial(letterEntity.getBackGlyph());
             } else if (targetBackplate) {
                 currentMat = isBackFace ? letterEntity.getBackplateBackMaterial() : letterEntity.getBackplateFrontMaterial();
             } else {
@@ -613,7 +603,7 @@ public class PaintBrushItem extends Item {
             case "minecraft:crimson_planks" -> SignMaterial.CRIMSON_PLANKS;
             case "minecraft:warped_planks" -> SignMaterial.WARPED_PLANKS;
             case "minecraft:mossy_stone_bricks" -> SignMaterial.MOSSY_STONE_BRICKS;
-            default -> SignMaterial.DEFAULT;
+            default -> LetterBlock.MATERIAL.getValue(matString.toLowerCase(java.util.Locale.ROOT)).orElse(SignMaterial.DEFAULT);
         };
     }
 
@@ -755,7 +745,7 @@ public class PaintBrushItem extends Item {
 
         if (targetBackGlyph || targetFrontGlyph) {
             ItemStack glyph = targetBackGlyph ? gridBe.getBackGlyph() : gridBe.getFrontGlyph();
-            SignMaterial currentMat = getBackGlyphMaterial(glyph);
+            SignMaterial currentMat = LetterBlock.getGlyphMaterial(glyph);
             if (!hasMaterial && currentMat != SignMaterial.DEFAULT) {
                 return InteractionResult.PASS;
             }
