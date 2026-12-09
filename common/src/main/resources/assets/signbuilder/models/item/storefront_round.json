@@ -1,0 +1,55 @@
+{
+  "parent": "signbuilder:block/storefront_round",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        215,
+        0
+      ],
+      "scale": [
+        0.88,
+        0.88,
+        0.88
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "signbuilder:item/storefront_square"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "signbuilder:item/storefront_rectangle"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "signbuilder:item/storefront_capsule"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "signbuilder:item/storefront_shield"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "signbuilder:item/storefront_diamond"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 6
+      },
+      "model": "signbuilder:item/storefront_octagon"
+    }
+  ]
+}

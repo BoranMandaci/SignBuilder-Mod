@@ -98,10 +98,14 @@ public class ModColorHandlers {
         return 0xFFFFFF;
     }
 
-    private static int calculateRainbow() {
-        return com.boran.signbuilder.util.RainbowColorHelper.getRainbowRgb();
-    }
-
+    private static int calculateRainbow() {
+
+        return com.boran.signbuilder.util.RainbowColorHelper.getRainbowRgb();
+
+    }
+
+
+
     private static String getTagString(CompoundTag tag, String... keys) {
         for (String key : keys) {
             if (tag.contains(key)) {

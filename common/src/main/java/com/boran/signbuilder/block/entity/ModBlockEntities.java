@@ -48,6 +48,26 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("lcd_screen_block_entity", () ->
                     BlockEntityType.Builder.of(LcdScreenBlockEntity::new, ModBlocks.LCD_SCREEN.get()).build(null));
 
+    public static final RegistrySupplier<BlockEntityType<SignpostArmEntity>> SIGNPOST_ARM =
+            BLOCK_ENTITIES.register("signpost_arm", () ->
+                    BlockEntityType.Builder.of(SignpostArmEntity::new, ModBlocks.SIGNPOST_ARM.get(), ModBlocks.LONG_SIGNPOST_ARM.get()).build(null));
+
+    public static final RegistrySupplier<BlockEntityType<ArchPanelEntity>> ARCH_PANEL =
+            BLOCK_ENTITIES.register("arch_panel", () ->
+                    BlockEntityType.Builder.of(ArchPanelEntity::new, ModBlocks.ARCH_PANEL.get()).build(null));
+
+    public static final RegistrySupplier<BlockEntityType<FloorGuideEntity>> FLOOR_GUIDE =
+            BLOCK_ENTITIES.register("floor_guide", () -> BlockEntityType.Builder.of(FloorGuideEntity::new, ModBlocks.FLOOR_GUIDE.get()).build(null));
+
+    public static final RegistrySupplier<BlockEntityType<FloorPlanEntity>> WAYFINDING_MAP =
+            BLOCK_ENTITIES.register("wayfinding_map", () -> BlockEntityType.Builder.of(FloorPlanEntity::new, ModBlocks.WAYFINDING_MAP.get()).build(null));
+
+    public static final RegistrySupplier<BlockEntityType<FacilityDirectoryEntity>> FACILITY_DIRECTORY =
+            BLOCK_ENTITIES.register("facility_directory", () -> BlockEntityType.Builder.of(FacilityDirectoryEntity::new, ModBlocks.FACILITY_DIRECTORY.get()).build(null));
+
+    public static final RegistrySupplier<BlockEntityType<StorefrontSignEntity>> STOREFRONT_SIGN =
+            BLOCK_ENTITIES.register("storefront_sign", () -> BlockEntityType.Builder.of(StorefrontSignEntity::new, ModBlocks.STOREFRONT_ROUND.get(), ModBlocks.STOREFRONT_SQUARE.get(), ModBlocks.STOREFRONT_RECTANGLE.get()).build(null));
+
     public static void register() {
         BLOCK_ENTITIES.register();
     }

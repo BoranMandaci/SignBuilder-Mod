@@ -1,9 +1,7 @@
 package com.boran.signbuilder.client.screen;
 
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -33,6 +31,7 @@ public class LcdAccessScreen extends Screen {
     private final List<String> allowedPlayers = new ArrayList<>();
     private EditBox playerInput;
     private int page = 0;
+    private SignBuilderUi.Viewport viewport;
 
     public LcdAccessScreen(Screen parent, boolean initialLocked, String ownerName, boolean canManage,
                            List<String> initialAllowed, BiConsumer<Boolean, List<String>> onApply) {
@@ -53,8 +52,9 @@ public class LcdAccessScreen extends Screen {
 
     @Override
     protected void init() {
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
+        this.viewport = SignBuilderUi.Viewport.fit(width, height, PANEL_WIDTH, PANEL_HEIGHT);
+        int panelX = 0;
+        int panelY = 0;
 
         int modeY = panelY + 28;
         int halfW = (INNER_WIDTH - 4) / 2;
@@ -108,7 +108,7 @@ public class LcdAccessScreen extends Screen {
         if (totalPages > 1) {
             int navRight = panelX + 14 + INNER_WIDTH;
             this.addRenderableWidget(new AccessActionButton(
-                    navRight - 42, panelY + 64, 19, 13,
+                    navRight - 42, panelY + 67, 19, 13,
                     Component.literal("◄"),
                     () -> {
                         if (this.page > 0) {
@@ -119,7 +119,7 @@ public class LcdAccessScreen extends Screen {
                     0xFF1A222C, 0xFF475A6E, 0xFFD4E0EE, this.page > 0
             ));
             this.addRenderableWidget(new AccessActionButton(
-                    navRight - 19, panelY + 64, 19, 13,
+                    navRight - 19, panelY + 67, 19, 13,
                     Component.literal("►"),
                     () -> {
                         if (this.page < totalPages - 1) {
@@ -162,15 +162,15 @@ public class LcdAccessScreen extends Screen {
         if (this.canManage) {
             this.addRenderableWidget(new AccessActionButton(
                     panelX + 14, bottomY, halfW, 20,
-                    Component.translatable("gui.signbuilder.lcd.access.apply"),
-                    this::applyAndReturn,
-                    0xFF103A25, 0xFF00FF7F, 0xFFFFFFFF, true
-            ));
-            this.addRenderableWidget(new AccessActionButton(
-                    panelX + 14 + halfW + 4, bottomY, halfW, 20,
                     Component.translatable("gui.signbuilder.lcd.cancel"),
                     this::onClose,
                     0xFF26303B, 0xFF546477, 0xFFD4E0EE, true
+            ));
+            this.addRenderableWidget(new AccessActionButton(
+                    panelX + 14 + halfW + 4, bottomY, halfW, 20,
+                    Component.translatable("gui.signbuilder.lcd.access.apply"),
+                    this::applyAndReturn,
+                    0xFF103A25, 0xFF00FF7F, 0xFFFFFFFF, true
             ));
         } else {
             this.addRenderableWidget(new AccessActionButton(
@@ -234,89 +234,71 @@ public class LcdAccessScreen extends Screen {
     public void renderBackground(GuiGraphics guiGraphics) {
     }
 
-    private static void drawFittedString(GuiGraphics guiGraphics, Font font, Component text, int x, int y, int maxWidth, int color, boolean shadow) {
-        int textWidth = font.width(text);
-        if (textWidth <= maxWidth || textWidth <= 0 || maxWidth <= 0) {
-            guiGraphics.drawString(font, text, x, y, color, shadow);
-            return;
-        }
-        float scale = Math.max(0.55f, (float) maxWidth / (float) textWidth);
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(x, y + (8.0f * (1.0f - scale)) * 0.5f, 0.0f);
-        guiGraphics.pose().scale(scale, scale, 1.0f);
-        guiGraphics.drawString(font, text, 0, 0, color, shadow);
-        guiGraphics.pose().popPose();
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return super.mouseClicked(viewport.x(mouseX), viewport.y(mouseY), button);
     }
 
-    private static void drawFittedCenteredString(GuiGraphics guiGraphics, Font font, Component text, int centerX, int y, int maxWidth, int color, boolean shadow) {
-        int textWidth = font.width(text);
-        if (textWidth <= maxWidth || textWidth <= 0 || maxWidth <= 0) {
-            guiGraphics.drawString(font, text, centerX - textWidth / 2, y, color, shadow);
-            return;
-        }
-        float scale = Math.max(0.55f, (float) maxWidth / (float) textWidth);
-        float scaledW = textWidth * scale;
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(centerX - scaledW * 0.5f, y + (8.0f * (1.0f - scale)) * 0.5f, 0.0f);
-        guiGraphics.pose().scale(scale, scale, 1.0f);
-        guiGraphics.drawString(font, text, 0, 0, color, shadow);
-        guiGraphics.pose().popPose();
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return super.mouseReleased(viewport.x(mouseX), viewport.y(mouseY), button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return super.mouseDragged(viewport.x(mouseX), viewport.y(mouseY), button,
+                dragX / viewport.scale(), dragY / viewport.scale());
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(guiGraphics);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        viewport.push(guiGraphics);
+        try {
+            renderAccessPane(guiGraphics, (int) Math.floor(viewport.x(mouseX)), (int) Math.floor(viewport.y(mouseY)), partialTick);
+        } finally {
+            guiGraphics.pose().popPose();
+        }
+    }
 
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
+    private void renderAccessPane(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        int panelX = 0;
+        int panelY = 0;
 
         int accentColor = this.locked ? 0xFFFF6644 : 0xFF00E5FF;
 
-        guiGraphics.fill(panelX - 4, panelY + 4, panelX + PANEL_WIDTH + 4, panelY + PANEL_HEIGHT + 6, 0x77000000);
-        guiGraphics.fillGradient(panelX, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, 0xFF1B232E, 0xFF111720);
-        guiGraphics.renderOutline(panelX - 1, panelY - 1, PANEL_WIDTH + 2, PANEL_HEIGHT + 2, 0xFF354457);
-        guiGraphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + 2, accentColor);
-
+        SignBuilderUi.drawPanel(guiGraphics, panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
         String shownOwner = this.ownerName;
         if (shownOwner.isEmpty() && Minecraft.getInstance().player != null) {
             shownOwner = Minecraft.getInstance().player.getGameProfile().getName();
         }
-
-        int titleMaxW = INNER_WIDTH;
-        if (!shownOwner.isEmpty()) {
-            Component ownerBadge = Component.translatable("gui.signbuilder.lcd.access.owner", shownOwner);
-            int maxBadgeW = 122;
-            int bw = Math.min(maxBadgeW, this.font.width(ownerBadge) + 8);
-            int bx = panelX + PANEL_WIDTH - 14 - bw;
-            guiGraphics.fill(bx, panelY + 6, bx + bw, panelY + 18, 0x55000000);
-            guiGraphics.renderOutline(bx, panelY + 6, bw, 12, 0xFF3A4B5E);
-            drawFittedString(guiGraphics, this.font, ownerBadge, bx + 4, panelY + 8, bw - 8, 0xFFC5D4E4, false);
-            titleMaxW = Math.max(80, bx - (panelX + 14) - 6);
-        }
-
-        drawFittedString(guiGraphics, this.font, this.title, panelX + 14, panelY + 8, titleMaxW, accentColor, true);
+        Component owner = shownOwner.isEmpty() ? null : Component.translatable("gui.signbuilder.lcd.access.owner", shownOwner);
+        SignBuilderUi.drawNativeHeader(guiGraphics, font, panelX + 1, panelY + 1, PANEL_WIDTH - 2, 24,
+                title, owner, accentColor);
 
         Component modeDesc = Component.translatable(this.locked
                 ? "gui.signbuilder.lcd.access.desc_locked"
                 : "gui.signbuilder.lcd.access.desc_public");
-        drawFittedString(guiGraphics, this.font, modeDesc, panelX + 14, panelY + 51, INNER_WIDTH, this.locked ? 0xFFFFAA88 : 0xFF8AA4B8, false);
+        SignBuilderUi.drawNativeParagraph(guiGraphics, font, modeDesc, panelX + 14, panelY + 48, INNER_WIDTH, 19,
+                this.locked ? 0xFFFFB39B : SignBuilderUi.MUTED);
+        guiGraphics.fill(panelX + 14, panelY + 67, panelX + 14 + INNER_WIDTH, panelY + 68, 0xFF405164);
 
         int totalPages = Math.max(1, (this.allowedPlayers.size() + PER_PAGE - 1) / PER_PAGE);
         Component allowedTitle = Component.translatable("gui.signbuilder.lcd.access.allowed_title",
                 this.allowedPlayers.size(), LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS);
-        drawFittedString(guiGraphics, this.font, allowedTitle, panelX + 14, panelY + 67, totalPages > 1 ? (INNER_WIDTH - 48) : INNER_WIDTH, 0xFFD4E2F0, true);
+        SignBuilderUi.drawNativeText(guiGraphics, font, allowedTitle, panelX + 14, panelY + 70,
+                totalPages > 1 ? INNER_WIDTH - 48 : INNER_WIDTH, 0xFFD4E2F0);
 
         int listBoxX = panelX + 14;
         int listBoxY = panelY + 102;
         int listBoxW = INNER_WIDTH;
         int listBoxH = 82;
-        guiGraphics.fill(listBoxX, listBoxY, listBoxX + listBoxW, listBoxY + listBoxH, 0xFF0C1219);
-        guiGraphics.renderOutline(listBoxX, listBoxY, listBoxW, listBoxH, 0xFF263445);
+        SignBuilderUi.drawInset(guiGraphics, listBoxX, listBoxY, listBoxW, listBoxH, false);
 
         if (this.allowedPlayers.isEmpty()) {
             Component emptyHint = Component.translatable("gui.signbuilder.lcd.access.empty_hint");
-            drawFittedCenteredString(guiGraphics, this.font, emptyHint, listBoxX + listBoxW / 2, listBoxY + 36, listBoxW - 12, 0xFF647587, false);
+            SignBuilderUi.drawNativeControlLabel(guiGraphics, font, emptyHint, listBoxX + 6, listBoxY,
+                    listBoxW - 12, listBoxH, 0xFF8094A8);
         } else {
             int start = this.page * PER_PAGE;
             int end = Math.min(this.allowedPlayers.size(), start + PER_PAGE);
@@ -345,7 +327,7 @@ public class LcdAccessScreen extends Screen {
         Component note = Component.translatable(this.canManage
                 ? "gui.signbuilder.lcd.access.admin_note"
                 : "gui.signbuilder.lcd.access.readonly_note");
-        drawFittedString(guiGraphics, this.font, note, panelX + 14, panelY + 188, INNER_WIDTH, 0xFF74869A, false);
+        SignBuilderUi.drawNativeText(guiGraphics, font, note, panelX + 14, panelY + 188, INNER_WIDTH, 0xFF8495A9);
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
@@ -369,14 +351,14 @@ public class LcdAccessScreen extends Screen {
         @Override
         protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
             boolean selected = this.isSelected.get();
-            boolean hovered = this.active && this.isHovered();
+            boolean hovered = this.active && this.isHoveredOrFocused();
             int bg = selected ? this.activeBg : (hovered ? 0xFF1F2B38 : 0xFF141C25);
             int border = selected ? this.accentColor : (hovered ? 0xFF4F647A : 0xFF2A3848);
             int textColor = selected ? 0xFFFFFFFF : (this.active ? 0xFFB8C6D6 : 0xFF667584);
             guiGraphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), bg);
             guiGraphics.renderOutline(getX(), getY(), getWidth(), getHeight(), border);
-            drawFittedCenteredString(guiGraphics, Minecraft.getInstance().font, getMessage(),
-                    getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, getWidth() - 8, textColor, false);
+            SignBuilderUi.drawNativeControlLabel(guiGraphics, Minecraft.getInstance().font, getMessage(),
+                    getX() + 4, getY(), getWidth() - 8, getHeight(), textColor);
         }
 
         @Override
@@ -410,14 +392,14 @@ public class LcdAccessScreen extends Screen {
 
         @Override
         protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            boolean hovered = this.active && this.isHovered();
+            boolean hovered = this.active && this.isHoveredOrFocused();
             int bg = !this.active ? 0xFF131920 : (hovered ? (this.bgColor | 0xFF181818) : this.bgColor);
             int border = !this.active ? 0xFF28323E : (hovered ? 0xFFFFFFFF : this.borderColor);
             int fg = !this.active ? 0xFF5A6876 : this.textColor;
             guiGraphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), bg);
             guiGraphics.renderOutline(getX(), getY(), getWidth(), getHeight(), border);
-            drawFittedCenteredString(guiGraphics, Minecraft.getInstance().font, getMessage(),
-                    getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, getWidth() - 6, fg, false);
+            SignBuilderUi.drawNativeControlLabel(guiGraphics, Minecraft.getInstance().font, getMessage(),
+                    getX() + 3, getY(), getWidth() - 6, getHeight(), fg);
         }
 
         @Override

@@ -106,6 +106,13 @@
     "signbuilder:sign_press",
     "signbuilder:backplate",
     "signbuilder:grid_sign",
-    "signbuilder:lcd_screen"
+    "signbuilder:lcd_screen",
+    "signbuilder:symbol_cutlery",
+    "signbuilder:symbol_accessibility",
+    "signbuilder:storefront_round",
+    "signbuilder:storefront_square",
+    "signbuilder:storefront_rectangle",
+    "signbuilder:facility_directory",
+    "signbuilder:wayfinding_map"
   ]
 }

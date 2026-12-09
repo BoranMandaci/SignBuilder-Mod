@@ -1,5 +1,10 @@
 package com.boran.signbuilder.client.render;
 
+import com.boran.signbuilder.client.LcdTextAnimation;
+import com.boran.signbuilder.util.LcdPixelArt;
+import com.boran.signbuilder.util.LcdLoopContent;
+import com.boran.signbuilder.util.LcdDocument;
+import com.boran.signbuilder.util.LcdTextEffects;
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
 import com.boran.signbuilder.block.entity.LcdTextFormatter;
@@ -16,16 +21,21 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import org.joml.Matrix4f;
 
+import java.util.HashMap;
+import java.util.Map;
 
 public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScreenBlockEntity> {
 
     private static final class LcdRenderTypes extends net.minecraft.client.renderer.RenderStateShard {
+        private static final Map<ResourceLocation, RenderType> ART_TYPES = new HashMap<>();
         private static final RenderType CANVAS = RenderType.create(
                 "signbuilder_lcd_canvas",
                 com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
@@ -47,9 +57,25 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
         private LcdRenderTypes(String name, Runnable setupState, Runnable clearState) {
             super(name, setupState, clearState);
         }
+
+        private static RenderType art(ResourceLocation id) {
+            return ART_TYPES.computeIfAbsent(id, texture -> RenderType.create(
+                    "signbuilder_lcd_art",
+                    com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+                    256, false, false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_TEXT_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setLightmapState(LIGHTMAP)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .setCullState(NO_CULL)
+                            .createCompositeState(false)));
+        }
     }
 
-    private static final StringBuilder ACTIVE_STYLE_BUILDER = new StringBuilder();
 
     public LcdScreenBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -183,7 +209,9 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
         boolean hasWidgets = master.hasWidgets();
         int visualAnim = master.getVisualAnim();
         boolean activeLoop = master.isActiveVisualLoop();
-        if (!hasText && !hasWidgets && master.getTheme() == 0 && visualAnim == 0 && !activeLoop && master.getStorageMonitorMode() == 0) return;
+        boolean artOutput = master.isPixelArtOutput();
+        if (!hasText && !hasWidgets && !artOutput && master.getTheme() == 0
+                && visualAnim == 0 && !activeLoop && master.getStorageMonitorMode() == 0) return;
 
         Font font = Minecraft.getInstance().font;
 
@@ -228,13 +256,7 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
         int mode1 = master.getMode();
         int mode2 = master.getMode2();
         int speed = Math.max(1, Math.min(4, master.getSpeed()));
-        double pixelsPerSec = switch (speed) {
-            case 1 -> 30.0;
-            case 2 -> 60.0;
-            case 3 -> 100.0;
-            case 4 -> 160.0;
-            default -> 60.0;
-        };
+        double pixelsPerSec = textPixelsPerSecond(speed);
 
         float halfScreenWidth = (widthBlocks * 0.5f) / fontScale;
         float halfScreenHeight = (heightBlocks * 0.5f) / fontScale;
@@ -250,25 +272,20 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
             bs.endBatch(LcdRenderTypes.CANVAS);
         }
 
-        if (hasWidgets && visualAnim == 0 && !activeLoop && master.getStorageMonitorMode() == 0) {
-            renderCornerWidgets(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY, light, color, master.getFontStyle());
+        if (!artOutput && hasWidgets && visualAnim == 0 && !activeLoop && master.getStorageMonitorMode() == 0) {
+            renderCornerWidgets(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY, light, color, master.getFontStyle(), null);
         }
 
-        if (master.getStorageMonitorMode() == 1) {
+        if (artOutput) {
+            if (distSq <= 64 * 64) drawPixelArt(poseStack, bufferSource, master.getPixelArt(), widthBlocks, heightBlocks,
+                    minX, maxX, topY, bottomY, bgLight);
+        } else if (master.getStorageMonitorMode() == 1) {
             LcdStorageRenderer.render3D(font, poseStack, bufferSource, LcdRenderTypes.CANVAS,
                     master, level, minX, maxX, topY, bottomY,
                     widthBlocks, heightBlocks,
                     theme, light, rawColor, master.isGlow(), master.getFontStyle(), timeMs);
         } else if (activeLoop) {
-            LcdScreenBlockEntity.LoopPlaybackState loopState = LcdScreenBlockEntity.resolveLoopPlayback(
-                    master.getLoopAnims(),
-                    master.getLoopDurations(),
-                    master.getLoopColors(),
-                    master.isLoopShuffle(),
-                    master.getLoopTransition(),
-                    masterPos.asLong(),
-                    timeMs
-            );
+            LcdScreenBlockEntity.LoopPlaybackState loopState = master.getLoopPlayback(timeMs);
             int stepColSpec = loopState.stepColor();
             boolean stepRainbow = (stepColSpec == -2) || (stepColSpec == -1 && master.isRainbow());
             int stepRawCol = stepRainbow
@@ -276,21 +293,39 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
                     : (stepColSpec >= 0 ? stepColSpec : master.getColor());
             int stepResolvedCol = resolveTextThemeColor(stepRawCol, theme);
 
+            var content = master.getLoopContent(loopState.stepIndex());
             if (loopState.animId() == 0) {
-                if (hasWidgets) {
-                    renderCornerWidgets(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY, light, stepResolvedCol, master.getFontStyle());
-                }
                 int stepIdx = loopState.stepIndex();
-                int effAlign = master.getLoopEffectiveAlign(stepIdx);
-                int effMode1 = master.getLoopEffectiveMode(stepIdx, 0);
-                int effMode2 = master.getLoopEffectiveMode(stepIdx, 1);
-                String l1 = master.getLoopResolvedLine(stepIdx, 0, level);
-                String l2 = master.getLoopResolvedLine(stepIdx, 1, level);
-                renderTextBlock(font, poseStack, bufferSource, master, level, minX, maxX, halfScreenHeight,
-                        l1, l2, effAlign, effMode1, effMode2, speed, pixelsPerSec, timeMs, stepResolvedCol, textShadow, theme == 12, light);
+                var document = content.document();
+                if (document != null) {
+                    renderCornerWidgets(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY,
+                            light, stepResolvedCol, master.getFontStyle(), document);
+                    renderDocument(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY,
+                            align, document.speed(), textPixelsPerSecond(document.speed()), timeMs, stepResolvedCol,
+                            textShadow, theme == 12, light, document);
+                } else {
+                    if (hasWidgets) {
+                        renderCornerWidgets(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY,
+                                light, stepResolvedCol, master.getFontStyle(), null);
+                    }
+                    if (master.hasSceneOverlay(stepIdx) || master.getLoopEffectiveAlign(stepIdx) != align
+                            || master.getLoopEffectiveMode(stepIdx, 0) != mode1 || master.getLoopEffectiveMode(stepIdx, 1) != mode2) {
+                        renderTextBlock(font, poseStack, bufferSource, master, level, minX, maxX, halfScreenHeight,
+                                master.getLoopResolvedLine(stepIdx, 0, level), master.getLoopResolvedLine(stepIdx, 1, level),
+                                master.getLoopEffectiveAlign(stepIdx), master.getLoopEffectiveMode(stepIdx, 0),
+                                master.getLoopEffectiveMode(stepIdx, 1), speed, pixelsPerSec, timeMs, stepResolvedCol, textShadow, theme == 12, light);
+                    } else {
+                        renderDocument(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY, align,
+                                speed, pixelsPerSec, timeMs, stepResolvedCol, textShadow, theme == 12, light, null);
+                    }
+                }
                 if (bufferSource instanceof MultiBufferSource.BufferSource bs) {
                     bs.endBatch();
                 }
+            } else if (loopState.animId() == LcdScreenBlockEntity.LOOP_PIXEL_ART) {
+                LcdPixelArt art = content.art() != null ? content.art() : master.getPixelArt();
+                if (distSq <= 64 * 64) drawPixelArt(poseStack, bufferSource, art, widthBlocks, heightBlocks,
+                        minX, maxX, topY, bottomY, bgLight);
             } else {
                 if (distSq <= 64.0 * 64.0) {
                     boolean lowDetail = distSq > 24.0 * 24.0;
@@ -305,6 +340,25 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
                     }
                     poseStack.popPose();
                 }
+            }
+
+            if (loopState.animId() != 0 && loopState.animId() != LcdScreenBlockEntity.LOOP_PIXEL_ART && master.hasSceneOverlay(loopState.stepIndex())) {
+                int index = loopState.stepIndex();
+                float band = (bottomY - topY) * 0.48f;
+                coloredQuad(bufferSource.getBuffer(LcdRenderTypes.CANVAS), poseStack.last().pose(),
+                        minX, bottomY - band, maxX, bottomY, 0.09f, 0xD5101720, 15728880);
+                if (bufferSource instanceof MultiBufferSource.BufferSource bs) bs.endBatch(LcdRenderTypes.CANVAS);
+                poseStack.pushPose();
+                poseStack.translate(0, bottomY - band * 0.5f, 0.10);
+                float fit = Math.min(1.0f, band / 29.0f);
+                poseStack.scale(fit, fit, 1);
+                renderTextBlock(font, poseStack, bufferSource, master, level, minX / fit, maxX / fit, band / (2 * fit),
+                        master.getLoopResolvedLine(index, 0, level), master.getLoopResolvedLine(index, 1, level),
+                        master.getLoopEffectiveAlign(index), master.getLoopEffectiveMode(index, 0),
+                        master.getLoopEffectiveMode(index, 1), speed, pixelsPerSec, timeMs, stepResolvedCol, textShadow,
+                        theme == 12, light);
+                if (bufferSource instanceof MultiBufferSource.BufferSource bs) bs.endBatch();
+                poseStack.popPose();
             }
 
             if (loopState.effectiveTransition() > 0 && loopState.transitionIntensity() > 0.005f) {
@@ -335,23 +389,18 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
                 poseStack.popPose();
             }
         } else {
-            String l1 = master.getResolvedLine(0, level);
-            String l2 = master.getResolvedLine(1, level);
-            renderTextBlock(font, poseStack, bufferSource, master, level, minX, maxX, halfScreenHeight,
-                    l1, l2, align, mode1, mode2, speed, pixelsPerSec, timeMs, color, textShadow, theme == 12, light);
+            renderDocument(font, poseStack, bufferSource, master, level, minX, maxX, topY, bottomY, align,
+                    speed, pixelsPerSec, timeMs, color, textShadow, theme == 12, light, null);
         }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode != null && mc.gameMode.isDestroying() && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) {
-            BlockPos hitPos = bhr.getBlockPos();
-            int hdx = hitPos.getX() - masterPos.getX();
-            int hdy = hitPos.getY() - masterPos.getY();
-            int hdz = hitPos.getZ() - masterPos.getZ();
-            int hitCol = hdx * rightDir.getStepX() + hdy * rightDir.getStepY() + hdz * rightDir.getStepZ();
-            int hitRow = hdx * downDir.getStepX() + hdy * downDir.getStepY() + hdz * downDir.getStepZ();
-            if (hitCol >= 0) {
+            int cell = crackCell(level, bhr.getBlockPos(), masterPos, facing, face, widthBlocks, heightBlocks);
+            if (cell >= 0) {
                 int stage = mc.gameMode.getDestroyStage();
                 if (stage >= 0 && stage <= 9) {
+                    int hitCol = cell % widthBlocks;
+                    int hitRow = cell / widthBlocks;
                     float colWidth = (maxX - minX) / widthBlocks;
                     float rowHeight = (bottomY - topY) / heightBlocks;
                     float crackX1 = minX + hitCol * colWidth;
@@ -373,6 +422,128 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
         }
 
         poseStack.popPose();
+    }
+
+    private static int crackCell(LevelReader level, BlockPos pos, BlockPos masterPos,
+                                 Direction facing, AttachFace face, int width, int height) {
+        Direction right = LcdScreenBlock.getScreenRightDir(facing, face);
+        Direction down = LcdScreenBlock.getScreenDownDir(facing, face);
+        int dx = pos.getX() - masterPos.getX();
+        int dy = pos.getY() - masterPos.getY();
+        int dz = pos.getZ() - masterPos.getZ();
+        int col = dx * right.getStepX() + dy * right.getStepY() + dz * right.getStepZ();
+        int row = dx * down.getStepX() + dy * down.getStepY() + dz * down.getStepZ();
+        if (col < 0 || col >= width || row < 0 || row >= height
+                || !pos.equals(masterPos.relative(right, col).relative(down, row))) return -1;
+
+        BlockState state = level.getBlockState(pos);
+        boolean isPartOfScreen = state.getBlock() instanceof LcdScreenBlock
+                && state.getValue(LcdScreenBlock.FACING) == facing
+                && state.getValue(LcdScreenBlock.FACE) == face
+                && LcdScreenBlock.getMasterPos(level, pos, state).equals(masterPos);
+        return isPartOfScreen ? row * width + col : -1;
+    }
+
+    private static void drawPixelArt(PoseStack poseStack, MultiBufferSource buffers, LcdPixelArt art, int blocksWide,
+                                     int blocksHigh, float left, float right, float top, float bottom, int light) {
+        if (art.isEmpty()) return;
+        Matrix4f matrix = poseStack.last().pose();
+        if (!(buffers instanceof MultiBufferSource.BufferSource batch)) {
+            VertexConsumer canvas = buffers.getBuffer(LcdRenderTypes.CANVAS);
+            float pixelWidth = (right - left) / (blocksWide * LcdPixelArt.TILE_SIZE);
+            float pixelHeight = (bottom - top) / (blocksHigh * LcdPixelArt.TILE_SIZE);
+            art.forEachRun(blocksWide, blocksHigh, (column, row, length, ink) ->
+                    coloredQuad(canvas, matrix, left + column * pixelWidth, top + row * pixelHeight,
+                            left + (column + length) * pixelWidth, top + (row + 1) * pixelHeight, 0.095f, ink, light));
+            return;
+        }
+        int visibleWidth = Math.min(blocksWide, art.blocksWide());
+        int visibleHeight = Math.min(blocksHigh, art.blocksHigh());
+        float endX = left + (right - left) * visibleWidth / blocksWide;
+        float endY = top + (bottom - top) * visibleHeight / blocksHigh;
+        float u = (float) visibleWidth / art.blocksWide();
+        float v = (float) visibleHeight / art.blocksHigh();
+        RenderType type = LcdRenderTypes.art(LcdArtTextures.get(art));
+        VertexConsumer canvas = batch.getBuffer(type);
+        canvas.vertex(matrix, left, endY, 0.095f).color(-1).uv(0, v).uv2(light).endVertex();
+        canvas.vertex(matrix, endX, endY, 0.095f).color(-1).uv(u, v).uv2(light).endVertex();
+        canvas.vertex(matrix, endX, top, 0.095f).color(-1).uv(u, 0).uv2(light).endVertex();
+        canvas.vertex(matrix, left, top, 0.095f).color(-1).uv(0, 0).uv2(light).endVertex();
+        batch.endBatch(type);
+    }
+
+    private static double textPixelsPerSecond(int speed) {
+        return switch (speed) {
+            case 1 -> 30.0;
+            case 2 -> 60.0;
+            case 3 -> 100.0;
+            case 4 -> 160.0;
+            default -> 60.0;
+        };
+    }
+
+    private void renderDocument(Font font, PoseStack pose, MultiBufferSource buffers, LcdScreenBlockEntity screen, Level level,
+                                float left, float right, float top, float bottom, int alignment, int speed, double pixelsPerSec,
+                                long time, int color, boolean shadow, boolean eInk, int light, LcdLoopContent.Document document) {
+        String[] lines = document == null ? screen.getResolvedLines(level) : screen.resolveLoopDocument(document, level);
+        int end = lines.length;
+        while (end > 0 && lines[end - 1].isBlank()) end--;
+        if (end == 0) return;
+        boolean styled = end > 2;
+        float total = 0;
+        for (int i = 0; i < end; i++) {
+            int style = (document == null ? screen.getDocumentStyle(i) : document.style(i));
+            styled |= LcdDocument.heading(style) || LcdDocument.alignment(style) >= 0;
+            total += (font.lineHeight + 3) * LcdDocument.lineScale(style);
+        }
+        if (!styled) {
+            renderTextBlock(font, pose, buffers, screen, level, left, right, bottom,
+                    lines[0], end > 1 ? lines[1] : "", alignment,
+                    LcdDocument.effects((document == null ? screen.getDocumentStyle(0) : document.style(0))), LcdDocument.effects((document == null ? screen.getDocumentStyle(1) : document.style(1))),
+                    speed, pixelsPerSec, time, color, shadow, eInk, light);
+            return;
+        }
+        float preferred = switch (screen.getFontSize()) {
+            case 0 -> 0.75f;
+            case 2 -> 1.35f;
+            case 3 -> 1.75f;
+            default -> 1.0f;
+        };
+        float fitted = Math.min(preferred, (bottom - top) / total);
+        float y = (top + bottom - total * fitted) / 2;
+        for (int i = 0; i < end; i++) {
+            int style = (document == null ? screen.getDocumentStyle(i) : document.style(i));
+            float scale = fitted * LcdDocument.lineScale(style);
+            float rowHeight = (font.lineHeight + 3) * scale;
+            if (!lines[i].isBlank()) {
+                int localAlign = LcdDocument.alignment(style);
+                int effects = LcdDocument.effects(style);
+                String line = LcdDocument.heading(style) ? "\u00A7l" + lines[i] : lines[i];
+                if (LcdTextEffects.activeEffect(effects, LcdTextEffects.Group.TRAVEL) == 0) {
+                    int measured = LcdFontHelper.getWidth(font, line, screen.getFontStyle());
+                    scale = Math.min(scale, (right - left) / (Math.max(1, measured) + 4));
+                }
+                pose.pushPose();
+                pose.scale(scale, scale, 1);
+                renderSingleLine(font, pose, buffers, line, (y + (rowHeight - font.lineHeight * scale) / 2) / scale,
+                        left / scale, right / scale, localAlign < 0 ? alignment : localAlign, effects,
+                        speed, pixelsPerSec / scale, time, color, shadow, eInk, light, screen.getFontStyle());
+                pose.popPose();
+            }
+            y += rowHeight;
+        }
+    }
+
+    private static void coloredQuad(VertexConsumer consumer, Matrix4f matrix, float left, float top,
+                                  float right, float bottom, float depth, int color, int light) {
+        int r = color >>> 16 & 255;
+        int g = color >>> 8 & 255;
+        int b = color & 255;
+        int a = color >>> 24;
+        consumer.vertex(matrix, left, bottom, depth).color(r, g, b, a).uv2(light).endVertex();
+        consumer.vertex(matrix, right, bottom, depth).color(r, g, b, a).uv2(light).endVertex();
+        consumer.vertex(matrix, right, top, depth).color(r, g, b, a).uv2(light).endVertex();
+        consumer.vertex(matrix, left, top, depth).color(r, g, b, a).uv2(light).endVertex();
     }
 
     private void renderTextBlock(Font font, PoseStack poseStack, MultiBufferSource bufferSource,
@@ -417,7 +588,7 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
 
     private void renderCornerWidgets(Font font, PoseStack poseStack, MultiBufferSource bufferSource,
                                      LcdScreenBlockEntity entity, Level level,
-                                     float minX, float maxX, float topY, float bottomY, int light, int color, int fontStyle) {
+                                     float minX, float maxX, float topY, float bottomY, int light, int color, int fontStyle, LcdLoopContent.Document document) {
         poseStack.pushPose();
         poseStack.translate(0.0, 0.0, 0.10f);
         float widgetScale = 0.60f;
@@ -431,35 +602,14 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
 
         int widgetColor = 0xDD000000 | (color & 0x00FFFFFF);
 
-        if (entity.getWidgetTL() > 0) {
-            String str = entity.getResolvedWidgetText(0, level);
-            if (!str.isEmpty()) {
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(str, fontStyle);
-                font.drawInBatch(seq, scaledMinX, scaledTopY, widgetColor, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-        }
-        if (entity.getWidgetTR() > 0) {
-            String str = entity.getResolvedWidgetText(1, level);
-            if (!str.isEmpty()) {
-                float w = LcdFontHelper.getWidth(font, str, fontStyle);
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(str, fontStyle);
-                font.drawInBatch(seq, scaledMaxX - w, scaledTopY, widgetColor, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-        }
-        if (entity.getWidgetBL() > 0) {
-            String str = entity.getResolvedWidgetText(2, level);
-            if (!str.isEmpty()) {
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(str, fontStyle);
-                font.drawInBatch(seq, scaledMinX, scaledBottomY, widgetColor, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-        }
-        if (entity.getWidgetBR() > 0) {
-            String str = entity.getResolvedWidgetText(3, level);
-            if (!str.isEmpty()) {
-                float w = LcdFontHelper.getWidth(font, str, fontStyle);
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(str, fontStyle);
-                font.drawInBatch(seq, scaledMaxX - w, scaledBottomY, widgetColor, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
+        for (int corner = 0; corner < 4; corner++) {
+            String text = document == null ? entity.getResolvedWidgetText(corner, level)
+                    : LcdTextFormatter.getWidgetText(document.corner(corner), level, entity.getBlockPos());
+            if (text.isEmpty()) continue;
+            float x = (corner & 1) == 0 ? scaledMinX : scaledMaxX - LcdFontHelper.getWidth(font, text, fontStyle);
+            float y = corner < 2 ? scaledTopY : scaledBottomY;
+            font.drawInBatch(LcdFontHelper.toFormatted(text, fontStyle), x, y, widgetColor, false, matrix,
+                    bufferSource, Font.DisplayMode.NORMAL, 0, light);
         }
 
         poseStack.popPose();
@@ -506,189 +656,22 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
             default -> -textWidth / 2.0f;
         };
 
-        float textStartX = alignedBaseX;
-        String textToDraw = lineText;
-
-        if (mode == 1) {
-            double track = (maxX - minX) + textWidth + 12.0;
-            double cycleMs = Math.max(100.0, (track / pixelsPerSec) * 1000.0);
-            double progress = (timeMs % (long) cycleMs) / cycleMs;
-            textStartX = (float) (maxX - (progress * track));
-        } else if (mode == 2) {
-            double track = (maxX - minX) + textWidth + 12.0;
-            double cycleMs = Math.max(100.0, (track / pixelsPerSec) * 1000.0);
-            double progress = (timeMs % (long) cycleMs) / cycleMs;
-            textStartX = (float) (minX - textWidth + (progress * track));
-        } else if (mode == 3) {
-            textStartX = alignedBaseX;
-            int blinkInterval = switch (speed) {
-                case 1 -> 800;
-                case 2 -> 500;
-                case 3 -> 300;
-                case 4 -> 150;
-                default -> 500;
-            };
-            boolean visible = ((timeMs / blinkInterval) % 2) == 0;
-            if (!visible) return;
-        } else if (mode == 4) {
-            textStartX = alignedBaseX;
-            int charDelay = switch (speed) {
-                case 1 -> 250;
-                case 2 -> 150;
-                case 3 -> 90;
-                case 4 -> 50;
-                default -> 150;
-            };
-            int visLen = LcdTextFormatter.countVisibleChars(lineText);
-            int cycle = (int) ((timeMs / charDelay) % (visLen + 10));
-            int showChars = Math.min(visLen, cycle);
-            textToDraw = LcdTextFormatter.substringVisibleChars(lineText, showChars);
-        } else if (mode == 5) {
-            textStartX = alignedBaseX;
-            double freq = switch (speed) {
-                case 1 -> 0.002;
-                case 2 -> 0.004;
-                case 3 -> 0.007;
-                case 4 -> 0.012;
-                default -> 0.004;
-            };
-            double timeMod = (timeMs % 10000000L);
-            float factor = isEInk
-                    ? (float) (0.80 + 0.20 * Math.sin(timeMod * freq))
-                    : (float) (0.625 + 0.375 * Math.sin(timeMod * freq));
-            int r = (int) (((color >> 16) & 0xFF) * factor);
-            int g = (int) (((color >> 8) & 0xFF) * factor);
-            int b = (int) ((color & 0xFF) * factor);
-            color = (r << 16) | (g << 8) | b;
-        } else if (mode == 6) {
-            poseStack.pushPose();
-            poseStack.translate(0.0, 0.0, 0.06f);
-            Matrix4f matrix = poseStack.last().pose();
-            drawWaveText(font, lineText, alignedBaseX, textY, minX, maxX, 0xFF000000 | color, glow, matrix, bufferSource, light, speed, timeMs, fontStyle);
-            poseStack.popPose();
-            return;
-        } else if (mode == 7) {
-            textStartX = alignedBaseX;
-            textToDraw = LcdTextFormatter.buildGlitchText(lineText, speed, timeMs);
-        } else if (mode == 8) {
-            poseStack.pushPose();
-            poseStack.translate(0.0, 0.0, 0.06f);
-            Matrix4f matrix = poseStack.last().pose();
-            drawRainbowFlowText(font, lineText, alignedBaseX, textY, minX, maxX, glow, isEInk, matrix, bufferSource, light, speed, timeMs, fontStyle);
-            poseStack.popPose();
-            return;
-        } else if (mode == 9) {
-            if (textWidth <= (maxX - minX)) {
-                textStartX = alignedBaseX;
-            } else {
-                double track = (maxX - minX) + textWidth + 12.0;
-                double cycleMs = Math.max(100.0, (track / pixelsPerSec) * 1000.0);
-                double progress = (timeMs % (long) cycleMs) / cycleMs;
-                textStartX = (float) (maxX - (progress * track));
-            }
-        }
+        LcdTextAnimation.Line frame = LcdTextAnimation.sample(lineText, mode, alignedBaseX, minX, maxX,
+                textWidth, pixelsPerSec, speed, timeMs, color, isEInk);
+        if (frame == null) return;
 
         poseStack.pushPose();
         poseStack.translate(0.0, 0.0, 0.06f);
         Matrix4f matrix = poseStack.last().pose();
-        drawClippedText(font, textToDraw, textStartX, textY, minX, maxX, 0xFF000000 | color, glow, matrix, bufferSource, light, fontStyle);
+        if (LcdTextAnimation.usesGlyphs(mode)) {
+            LcdTextAnimation.drawGlyphs(font, fontStyle, frame, mode, textY, minX, maxX, speed, timeMs, isEInk,
+                    (text, x, y, tint) -> font.drawInBatch(LcdFontHelper.toFormatted(text, fontStyle), x, y,
+                            0xFF000000 | tint, glow, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light));
+        } else {
+            drawClippedText(font, frame.text(), frame.x(), textY, minX, maxX, 0xFF000000 | frame.color(), glow,
+                    matrix, bufferSource, light, fontStyle);
+        }
         poseStack.popPose();
-    }
-
-    private void drawWaveText(Font font, String text, float startX, float textY, float minX, float maxX,
-                              int color, boolean glow, Matrix4f matrix, MultiBufferSource bufferSource, int light,
-                              int speed, long timeMs, int fontStyle) {
-        double freq = switch (speed) {
-            case 1 -> 0.003;
-            case 2 -> 0.006;
-            case 3 -> 0.010;
-            case 4 -> 0.016;
-            default -> 0.006;
-        };
-
-        float curX = startX;
-        StringBuilder activeStyle = ACTIVE_STYLE_BUILDER;
-        activeStyle.setLength(0);
-        int charIdx = 0;
-
-        for (int i = 0; i < text.length(); ) {
-            if (text.charAt(i) == '§' && i + 1 < text.length()) {
-                char code = text.charAt(i + 1);
-                if (code == 'r' || code == 'R') {
-                    activeStyle.setLength(0);
-                } else {
-                    activeStyle.append('§').append(code);
-                }
-                i += 2;
-                continue;
-            }
-
-            int codePoint = text.codePointAt(i);
-            int charCount = Character.charCount(codePoint);
-            String chStr = text.substring(i, i + charCount);
-            int chWidth = LcdFontHelper.getWidth(font, chStr, fontStyle);
-
-            float waveY = (float) (Math.sin((timeMs * freq) + (charIdx * 0.45)) * 2.2f);
-
-            if (curX >= minX && (curX + chWidth) <= maxX) {
-                String toRender = activeStyle.isEmpty() ? chStr : (activeStyle + chStr);
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(toRender, fontStyle);
-                font.drawInBatch(seq, curX, textY + waveY, color, glow, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-
-            curX += chWidth;
-            charIdx++;
-            i += charCount;
-        }
-    }
-
-    private void drawRainbowFlowText(Font font, String text, float startX, float textY, float minX, float maxX,
-                                     boolean glow, boolean isEInk, Matrix4f matrix, MultiBufferSource bufferSource, int light,
-                                     int speed, long timeMs, int fontStyle) {
-        double flowSpeed = switch (speed) {
-            case 1 -> 0.0008;
-            case 2 -> 0.0016;
-            case 3 -> 0.0028;
-            case 4 -> 0.0045;
-            default -> 0.0016;
-        };
-
-        float curX = startX;
-        StringBuilder activeStyle = ACTIVE_STYLE_BUILDER;
-        activeStyle.setLength(0);
-        int charIdx = 0;
-
-        for (int i = 0; i < text.length(); ) {
-            if (text.charAt(i) == '§' && i + 1 < text.length()) {
-                char code = text.charAt(i + 1);
-                if (code == 'r' || code == 'R') {
-                    activeStyle.setLength(0);
-                } else {
-                    activeStyle.append('§').append(code);
-                }
-                i += 2;
-                continue;
-            }
-
-            int codePoint = text.codePointAt(i);
-            int charCount = Character.charCount(codePoint);
-            String chStr = text.substring(i, i + charCount);
-            int chWidth = LcdFontHelper.getWidth(font, chStr, fontStyle);
-
-            float hue = (float) ((timeMs * flowSpeed + charIdx * 0.065) % 1.0);
-            if (hue < 0) hue += 1.0f;
-            int charColor = 0xFF000000 | com.boran.signbuilder.util.RainbowColorHelper.hsbToRgb(hue, isEInk ? 0.92f : 0.88f, isEInk ? 0.60f : 1.0f);
-
-            if (curX >= minX && (curX + chWidth) <= maxX) {
-                String toRender = activeStyle.isEmpty() ? chStr : (activeStyle + chStr);
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(toRender, fontStyle);
-                font.drawInBatch(seq, curX, textY, charColor, glow, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-
-            curX += chWidth;
-            charIdx++;
-            i += charCount;
-        }
     }
 
     private void drawClippedText(Font font, String text, float startX, float textY, float minX, float maxX,
@@ -700,36 +683,17 @@ public class LcdScreenBlockEntityRenderer implements BlockEntityRenderer<LcdScre
             return;
         }
 
-        float curX = startX;
-        StringBuilder activeStyle = ACTIVE_STYLE_BUILDER;
-        activeStyle.setLength(0);
-        for (int i = 0; i < text.length(); ) {
-            char c = text.charAt(i);
-            if (c == '§' && i + 1 < text.length()) {
-                char code = text.charAt(i + 1);
-                if (code == 'r' || code == 'R') {
-                    activeStyle.setLength(0);
-                } else {
-                    activeStyle.append('§').append(code);
-                }
-                i += 2;
-                continue;
+        float[] position = {startX};
+        LcdFontHelper.toFormatted(text, fontStyle).accept((index, style, codePoint) -> {
+            FormattedCharSequence glyph = FormattedCharSequence.codepoint(codePoint, style);
+            float x = position[0];
+            int width = font.width(glyph);
+            if (x >= minX && x + width <= maxX) {
+                font.drawInBatch(glyph, x, textY, color, glow, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
             }
-
-            int codePoint = text.codePointAt(i);
-            int charCount = Character.charCount(codePoint);
-            String chStr = text.substring(i, i + charCount);
-            int chWidth = LcdFontHelper.getWidth(font, chStr, fontStyle);
-
-            if (curX >= minX && (curX + chWidth) <= maxX) {
-                String toRender = activeStyle.isEmpty() ? chStr : (activeStyle + chStr);
-                FormattedCharSequence seq = LcdFontHelper.toFormatted(toRender, fontStyle);
-                font.drawInBatch(seq, curX, textY, color, glow, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, light);
-            }
-
-            curX += chWidth;
-            i += charCount;
-        }
+            position[0] += width;
+            return position[0] <= maxX;
+        });
     }
 
     private void renderScreenBackground(PoseStack poseStack, MultiBufferSource bufferSource,

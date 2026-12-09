@@ -78,6 +78,10 @@ public class LcdStorageRenderer {
     private static final List<IconCmd> ICON_QUEUE = new ArrayList<>(128);
     private static final List<TextCmd> TEXT_QUEUE = new ArrayList<>(180);
     private static final List<DisplayEntry> ACTIVE_ITEMS = new ArrayList<>(128);
+    private static final List<DisplayEntry> INCOMING = new ArrayList<>(128);
+    private static final List<DisplayEntry> OUTGOING = new ArrayList<>(128);
+    private static final List<DisplayEntry> LOW_STOCK = new ArrayList<>(128);
+    private static final List<DisplayEntry> NORMAL_STOCK = new ArrayList<>(128);
 
     private static float clipMinX;
     private static float clipMaxX;
@@ -237,7 +241,8 @@ public class LcdStorageRenderer {
                 widthBlocks, heightBlocks, style, speed, filterMode, flowMode, null, theme, accentRgb, glow, fontStyle, timeMs);
     }
 
-    private static void buildActiveItems(LcdScreenBlockEntity master, int filterMode, @Nullable List<ItemStack> watchlistOverride) {
+    private static void buildActiveItems(LcdScreenBlockEntity master, int filterMode, boolean includeDeparted,
+                                         @Nullable List<ItemStack> watchlistOverride) {
         ACTIVE_ITEMS.clear();
         if (master == null) return;
         int rawCount = master.getStorageEntryCount();
@@ -246,14 +251,15 @@ public class LcdStorageRenderer {
             for (int i = 0; i < rawCount; i++) {
                 int cnt = master.getStorageTopCount(i);
                 boolean pin = master.isStorageTopPinned(i);
-                if (filterMode == 0 && cnt <= 0) continue;
+                int rate = master.getStorageTopRatePerHour(i);
+                if (filterMode == 0 && cnt <= 0 && !(includeDeparted && rate < 0)) continue;
                 if (filterMode == 2 && !pin) continue;
                 ACTIVE_ITEMS.add(new DisplayEntry(
                         master.getStorageTopStack(i),
                         master.getStorageTopDisplayName(i),
                         cnt,
                         master.getStorageTopShare(i),
-                        master.getStorageTopRatePerHour(i),
+                        rate,
                         pin
                 ));
             }
@@ -290,13 +296,14 @@ public class LcdStorageRenderer {
                 for (int i = 0; i < rawCount; i++) {
                     if (matchedRaw[i]) continue;
                     int cnt = master.getStorageTopCount(i);
-                    if (cnt <= 0) continue;
+                    int rate = master.getStorageTopRatePerHour(i);
+                    if (cnt <= 0 && !(includeDeparted && rate < 0)) continue;
                     ACTIVE_ITEMS.add(new DisplayEntry(
                             master.getStorageTopStack(i),
                             master.getStorageTopDisplayName(i),
                             cnt,
                             master.getStorageTopShare(i),
-                            master.getStorageTopRatePerHour(i),
+                            rate,
                             false
                     ));
                 }
@@ -304,7 +311,8 @@ public class LcdStorageRenderer {
         } else {
             for (int i = 0; i < rawCount; i++) {
                 int cnt = master.getStorageTopCount(i);
-                if (cnt <= 0) continue;
+                int rate = master.getStorageTopRatePerHour(i);
+                if (cnt <= 0 && !(includeDeparted && rate < 0)) continue;
                 ItemStack st = master.getStorageTopStack(i);
                 boolean pin = false;
                 for (ItemStack ws : watchlistOverride) {
@@ -318,7 +326,7 @@ public class LcdStorageRenderer {
                         master.getStorageTopDisplayName(i),
                         cnt,
                         master.getStorageTopShare(i),
-                        master.getStorageTopRatePerHour(i),
+                        rate,
                         pin
                 ));
             }
@@ -350,11 +358,24 @@ public class LcdStorageRenderer {
             return;
         }
 
-        buildActiveItems(master, filterMode, watchlistOverride);
+        if (style != LcdScreenBlockEntity.STORAGE_HEATMAP) {
+            int effectiveFilter = style == LcdScreenBlockEntity.STORAGE_CRITICAL_BOARD && filterMode == 0 ? 1 : filterMode;
+            buildActiveItems(master, effectiveFilter, style == LcdScreenBlockEntity.STORAGE_SHIPMENT_BOARD, watchlistOverride);
+        }
 
         int effAccent = resolveThemeAccent(accentRgb);
         int pct = master.getStoragePercent();
         int statusRgb = resolveStatusColor(pct, effAccent, timeMs);
+
+        if (style >= LcdScreenBlockEntity.STORAGE_SHELF_CARDS && style < LcdScreenBlockEntity.STORAGE_STYLE_COUNT) {
+            switch (style) {
+                case LcdScreenBlockEntity.STORAGE_SHELF_CARDS -> renderShelfCards(font, vc, mat, light, minX, topY, w, h, effAccent, speed, fontStyle, timeMs);
+                case LcdScreenBlockEntity.STORAGE_SHIPMENT_BOARD -> renderShipmentBoard(font, vc, mat, light, minX, topY, w, h, speed, fontStyle, timeMs);
+                case LcdScreenBlockEntity.STORAGE_HEATMAP -> renderContainerHeatmap(font, vc, mat, light, master, minX, topY, w, h, speed, fontStyle, timeMs);
+                case LcdScreenBlockEntity.STORAGE_CRITICAL_BOARD -> renderCriticalBoard(font, vc, mat, light, minX, topY, w, h, speed, fontStyle, timeMs);
+            }
+            return;
+        }
 
         if (widthBlocks <= 1 && heightBlocks <= 1) {
             renderSingleSpotlightSlide(font, vc, mat, light, master, minX, topY, w, h, pct, statusRgb, effAccent, speed, fontStyle, timeMs);
@@ -373,6 +394,218 @@ public class LcdStorageRenderer {
             case 5 -> renderLiquidSiloStyle(font, vc, mat, light, master, minX, topY, w, h, pct, statusRgb, effAccent, speed, fontStyle, timeMs);
             default -> renderLiveChestGridStyle(font, vc, mat, light, master, minX, topY, w, h, pct, statusRgb, effAccent, speed, fontStyle, timeMs);
         }
+    }
+
+    private static void renderShelfCards(Font font, VertexConsumer vc, Matrix4f mat, int light,
+                                         float x, float y, float w, float h, int accent, int speed, int fontStyle, long timeMs) {
+        boardHeader(font, vc, mat, light, x, y, w, "style.6", accent, fontStyle);
+        if (ACTIVE_ITEMS.isEmpty()) {
+            renderEmptyBadge(font, vc, mat, light, x, y + 12, w, h - 12, accent, fontStyle);
+            return;
+        }
+        int columns = net.minecraft.util.Mth.clamp((int) (w / 49), 1, 8);
+        int rows = net.minecraft.util.Mth.clamp((int) ((h - 15) / 24), 1, 5);
+        int capacity = columns * rows;
+        int start = boardPage(ACTIVE_ITEMS.size(), capacity, speed, timeMs);
+        float cardW = (w - 3) / columns;
+        float cardH = (h - 15) / rows;
+        for (int i = 0; i < capacity && start + i < ACTIVE_ITEMS.size(); i++) {
+            DisplayEntry entry = ACTIVE_ITEMS.get(start + i);
+            float left = x + 2 + (i % columns) * cardW;
+            float top = y + 13 + (i / columns) * cardH;
+            int tint = entry.count == 0 ? 0xF26B70 : entry.pinned ? 0xFFD365 : accent;
+            drawShelfCard(font, vc, mat, light, entry, left, top, cardW - 2, cardH - 2,
+                    entry.share / 100f, entry.share + "%", true, tint, fontStyle);
+        }
+    }
+
+    private static void renderShipmentBoard(Font font, VertexConsumer vc, Matrix4f mat, int light,
+                                            float x, float y, float w, float h, int speed, int fontStyle, long timeMs) {
+        INCOMING.clear();
+        OUTGOING.clear();
+        for (DisplayEntry entry : ACTIVE_ITEMS) {
+            if (entry.rateHr > 0) INCOMING.add(entry);
+            else if (entry.rateHr < 0) OUTGOING.add(entry);
+        }
+        INCOMING.sort((a, b) -> Integer.compare(b.rateHr, a.rateHr));
+        OUTGOING.sort((a, b) -> Integer.compare(a.rateHr, b.rateHr));
+        if (w >= 76) {
+            float width = (w - 3) / 2;
+            renderShipmentLane(font, vc, mat, light, x, y, width, h, INCOMING, true, speed, fontStyle, timeMs);
+            renderShipmentLane(font, vc, mat, light, x + width + 3, y, width, h, OUTGOING, false, speed, fontStyle, timeMs);
+        } else if (h >= 61) {
+            float height = (h - 3) / 2;
+            renderShipmentLane(font, vc, mat, light, x, y, w, height, INCOMING, true, speed, fontStyle, timeMs);
+            renderShipmentLane(font, vc, mat, light, x, y + height + 3, w, height, OUTGOING, false, speed, fontStyle, timeMs);
+        } else {
+            boolean incoming = INCOMING.isEmpty() ? OUTGOING.isEmpty()
+                    : OUTGOING.isEmpty() || (timeMs / getPageIntervalMs(speed)) % 2 == 0;
+            renderShipmentLane(font, vc, mat, light, x, y, w, h, incoming ? INCOMING : OUTGOING,
+                    incoming, speed, fontStyle, timeMs / 2);
+        }
+    }
+
+    private static void renderShipmentLane(Font font, VertexConsumer vc, Matrix4f mat, int light,
+                                           float x, float y, float w, float h, List<DisplayEntry> entries,
+                                           boolean incoming, int speed, int fontStyle, long timeMs) {
+        int tint = incoming ? 0x51DC9B : 0xF87879;
+        boardHeader(font, vc, mat, light, x, y, w, incoming ? "board.incoming" : "board.outgoing", tint, fontStyle);
+        if (entries.isEmpty()) {
+            boardText(font, storageLabel("board.no_flow"), x + 3, y + 17, w - 6, 0.68f, colSecondaryText(), fontStyle);
+            return;
+        }
+        int rows = net.minecraft.util.Mth.clamp((int) ((h - 14) / 13), 1, 8);
+        int start = boardPage(entries.size(), rows, speed, timeMs);
+        for (int i = 0; i < rows && start + i < entries.size(); i++) {
+            DisplayEntry entry = entries.get(start + i);
+            float top = y + 13 + i * 13;
+            fillRect(vc, mat, light, x + 2, top, w - 4, 11.0f, colCardBg());
+            queueItem(entry.stack, x + 7, top + 5.5f, 8);
+            String delta = getFlowLabel(entry.rateHr);
+            if (delta.isEmpty()) delta = "×" + LcdScreenBlockEntity.formatCompactCount(entry.count);
+            float countW = Math.min(w * 0.41f, Math.max(13, LcdFontHelper.getWidth(font, delta, fontStyle) * 0.63f));
+            boardText(font, getDisplayNameWithPin(entry), x + 13, top + 3, w - 18 - countW, 0.64f, colPrimaryText(), fontStyle);
+            boardText(font, delta, x + w - countW - 3, top + 3, countW, 0.64f, boardTint(tint), fontStyle);
+        }
+    }
+
+    private static void renderContainerHeatmap(Font font, VertexConsumer vc, Matrix4f mat, int light,
+                                               LcdScreenBlockEntity master, float x, float y, float w, float h,
+                                               int speed, int fontStyle, long timeMs) {
+        boardHeader(font, vc, mat, light, x, y, w, "style.8", 0x75DCCE, fontStyle);
+        int count = master.getLinkedStorageCount();
+        int columns = Math.min(count, net.minecraft.util.Mth.clamp((int) (w / 27), 1, 10));
+        int rows = net.minecraft.util.Mth.clamp((int) ((h - 14) / 23), 1, 5);
+        int capacity = columns * rows;
+        int start = boardPage(count, capacity, speed, timeMs);
+        float cellW = (w - 4) / columns;
+        float cellH = Math.min(34, (h - 15) / rows);
+        for (int i = 0; i < capacity && start + i < count; i++) {
+            int idx = start + i;
+            int percent = master.getStorageContainerFill(idx);
+            int tint = heatmapColor(percent);
+            float left = x + 2 + i % columns * cellW;
+            float top = y + 13 + i / columns * cellH;
+            float width = cellW - 2;
+            fillRect(vc, mat, light, left, top, width, cellH - 2, 0x47000000 | tint);
+            drawBorder(vc, mat, light, left, top, width, cellH - 2, 0.6f, boardTint(tint));
+            boardText(font, "#" + (idx + 1), left + 3, top + 2, width - 6, 0.63f, colSecondaryText(), fontStyle);
+            String status = percent < 0 ? "\u2014" : percent + "%";
+            boardText(font, status, left + 3, top + cellH * 0.43f, width - 6, 0.94f, colPrimaryText(), fontStyle);
+            fillRect(vc, mat, light, left + 3, top + cellH - 5, width - 6, 1.5f, colTrackBg());
+            if (percent > 0) fillRect(vc, mat, light, left + 3, top + cellH - 5, (width - 6) * percent / 100f, 1.5f, boardTint(tint));
+        }
+    }
+
+    private static void renderCriticalBoard(Font font, VertexConsumer vc, Matrix4f mat, int light,
+                                            float x, float y, float w, float h, int speed, int fontStyle, long timeMs) {
+        LOW_STOCK.clear();
+        NORMAL_STOCK.clear();
+        for (DisplayEntry entry : ACTIVE_ITEMS) {
+            if (entry.count < Math.max(1, entry.stack.getMaxStackSize())) LOW_STOCK.add(entry);
+            else NORMAL_STOCK.add(entry);
+        }
+        LOW_STOCK.sort(java.util.Comparator.<DisplayEntry>comparingInt(entry -> entry.count == 0 ? 0 : 1)
+                .thenComparing(entry -> !entry.pinned)
+                .thenComparingDouble(entry -> (double) entry.count / Math.max(1, entry.stack.getMaxStackSize())));
+        int accent = LOW_STOCK.isEmpty() ? 0x63D8A2 : 0xFFA058;
+        boardHeader(font, vc, mat, light, x, y, w, "style.9", accent, fontStyle);
+        float footer = NORMAL_STOCK.isEmpty() ? 0 : Math.min(13, h * 0.26f);
+        if (LOW_STOCK.isEmpty()) {
+            if (NORMAL_STOCK.isEmpty()) {
+                renderEmptyBadge(font, vc, mat, light, x, y + 13, w, h - 13, accent, fontStyle);
+            } else {
+                boardText(font, storageLabel("board.stock_ok"), x + 3, y + 16, w - 6, 0.76f, boardTint(accent), fontStyle);
+            }
+        } else {
+            int columns = net.minecraft.util.Mth.clamp((int) (w / 55), 1, 7);
+            int rows = net.minecraft.util.Mth.clamp((int) ((h - 14 - footer) / 25), 1, 4);
+            int capacity = columns * rows;
+            int start = boardPage(LOW_STOCK.size(), capacity, speed, timeMs);
+            float cardW = (w - 4) / columns;
+            float cardH = (h - 14 - footer) / rows;
+            for (int i = 0; i < capacity && start + i < LOW_STOCK.size(); i++) {
+                DisplayEntry entry = LOW_STOCK.get(start + i);
+                float left = x + 2 + i % columns * cardW;
+                float top = y + 13 + i / columns * cardH;
+                drawShelfCard(font, vc, mat, light, entry, left, top, cardW - 2, cardH - 2,
+                        (float) entry.count / entry.stack.getMaxStackSize(),
+                        storageLabel(entry.count == 0 ? "out_of_stock" : "board.low"), false,
+                        entry.count == 0 ? 0xF26B70 : 0xFFA058, fontStyle);
+            }
+        }
+
+        if (footer > 0) {
+            float barY = y + h - footer;
+            fillRect(vc, mat, light, x + 2, barY, w - 4, footer - 1, colWellBg());
+            String total = Component.translatable("gui.signbuilder.lcd.storage.board.normal", NORMAL_STOCK.size()).getString();
+            float labelWidth = Math.min(w * 0.63f, Math.max(20, LcdFontHelper.getWidth(font, total, fontStyle) * 0.65f));
+            boardText(font, total, x + 4, barY + 2, labelWidth, 0.65f, colSecondaryText(), fontStyle);
+            int slots = net.minecraft.util.Mth.clamp((int) ((w - labelWidth - 11) / 10), 0, 12);
+            for (int i = 0; i < Math.min(slots, NORMAL_STOCK.size()); i++) {
+                queueItem(NORMAL_STOCK.get(i).stack, x + labelWidth + 8 + i * 10, barY + footer * 0.46f, Math.min(8, footer - 3));
+            }
+        }
+    }
+
+    private static int heatmapColor(int percent) {
+        if (percent < 0) return 0x687687;
+        float blend = percent <= 60 ? percent / 60f : (percent - 60) / 40f;
+        int from = percent <= 60 ? 0x41C8AE : 0xFFC35B;
+        int to = percent <= 60 ? 0xFFC35B : 0xEF566B;
+        int r = Math.round((from >> 16 & 255) * (1 - blend) + (to >> 16 & 255) * blend);
+        int g = Math.round((from >> 8 & 255) * (1 - blend) + (to >> 8 & 255) * blend);
+        int b = Math.round((from & 255) * (1 - blend) + (to & 255) * blend);
+        return r << 16 | g << 8 | b;
+    }
+
+    private static void drawShelfCard(Font font, VertexConsumer vc, Matrix4f mat, int light, DisplayEntry entry,
+                                      float x, float y, float w, float h, float fill, String note,
+                                      boolean alwaysShowNote, int tint, int fontStyle) {
+        fillRect(vc, mat, light, x, y, w, h, entry.count == 0 ? colOutCardBg() : colCardBg());
+        fillRect(vc, mat, light, x, y, Math.min(1.4f, w), h, boardTint(tint));
+        float icon = Math.min(19, Math.min(w * 0.27f, (h - 3) * 0.72f));
+        queueItem(entry.stack, x + 3 + icon / 2, y + h * 0.46f, icon);
+        float textX = x + icon + 5;
+        float textWidth = w - icon - 8;
+        float body = h - 5;
+        float nameRow = Math.min(8.2f, body * 0.31f);
+        float noteRow = alwaysShowNote || h >= 21 ? Math.min(6, body * 0.28f) : 0;
+        float countRow = body - nameRow - noteRow;
+        boardText(font, getDisplayNameWithPin(entry), textX, y + 2, textWidth,
+                Math.min(0.8f, (nameRow - 0.5f) / font.lineHeight), colPrimaryText(), fontStyle);
+        boardText(font, LcdScreenBlockEntity.formatCompactCount(entry.count), textX, y + 2 + nameRow,
+                textWidth, Math.min(1.15f, (countRow - 0.5f) / font.lineHeight), boardTint(tint), fontStyle);
+        if (noteRow > 0) {
+            boardText(font, note, textX, y + h - 3 - noteRow, textWidth,
+                    Math.min(0.61f, (noteRow - 0.5f) / font.lineHeight), colSecondaryText(), fontStyle);
+        }
+        fillRect(vc, mat, light, x + 3, y + h - 2, w - 6, 1.3f, colTrackBg());
+        if (fill > 0) fillRect(vc, mat, light, x + 3, y + h - 2, (w - 6) * Math.min(1, fill), 1.3f, boardTint(tint));
+    }
+
+    private static void boardHeader(Font font, VertexConsumer vc, Matrix4f mat, int light, float x, float y, float w,
+                                    String key, int tint, int fontStyle) {
+        fillRect(vc, mat, light, x, y, w, 11.0f, colHudBg());
+        fillRect(vc, mat, light, x, y + 10, w, 1.0f, boardTint(tint));
+        boardText(font, storageLabel(key), x + 3, y + 2, w - 6, 0.8f, boardTint(tint), fontStyle);
+    }
+
+    private static int boardTint(int tint) { return isEInk ? colPrimaryText() : 0xFF000000 | tint; }
+
+    private static void boardText(Font font, String text, float x, float y, float width, float scale, int color, int fontStyle) {
+        if (width <= 2 || scale <= 0 || text.isEmpty()) return;
+        scale = fitScale(font, text, fontStyle, width, scale, Math.min(0.48f, scale));
+        queueText(trimToWidth(font, text, fontStyle, width / scale), x, y, scale, color, false);
+    }
+
+    private static int boardPage(int entries, int capacity, int speed, long timeMs) {
+        int pages = Math.max(1, (entries + capacity - 1) / capacity);
+        return (int) (timeMs / getPageIntervalMs(speed) % pages) * capacity;
+    }
+
+    private static String storageLabel(String key) {
+        return Component.translatable("gui.signbuilder.lcd.storage." + key).getString();
     }
 
     private static int resolveThemeAccent(int accentRgb) {

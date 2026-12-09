@@ -45,6 +45,7 @@ public class ClientModEvents {
         GridModeManager.init();
         ClientTickEvent.CLIENT_POST.register(HeldButtonController::tick);
         ClientTickEvent.CLIENT_POST.register(com.boran.signbuilder.client.render.SignBuilderBakedModel::checkAndWrap);
+        ClientTickEvent.CLIENT_POST.register(com.boran.signbuilder.client.render.LcdArtTextures::tick);
 
         dev.architectury.event.events.client.ClientRawInputEvent.MOUSE_SCROLLED.register((client, amount) -> {
             if (onMouseScrolled(0.0, amount)) {

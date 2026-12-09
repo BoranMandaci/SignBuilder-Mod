@@ -1,5 +1,6 @@
 package com.boran.signbuilder.client.screen;
 
+import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import com.boran.signbuilder.network.ModMessages;
 import com.boran.signbuilder.network.WrenchModeC2SPacket;
 import com.boran.signbuilder.item.WrenchItem;
@@ -22,6 +23,8 @@ public class WrenchScreen extends Screen {
     private boolean isSmartFillEnabled;
 
     private int buttonMode = 0;
+    private int buttonPulseTicks;
+    private EditBox pulseInput;
     private boolean syncWord = false;
     private int activeTab = 0;
     private String pinCode = "";
@@ -72,7 +75,10 @@ public class WrenchScreen extends Screen {
             "gui.signbuilder.wrench.custom_cycle.type.eye_contact"
     };
 
-    private int panelWidth = 236;
+    private static final int DETAILS_WIDTH = 140;
+    private static final int COLUMN_GAP = 8;
+    private int panelWidth = 246;
+    private int detailsWidth;
     private int rowHeight = 18;
     private int panelHeight;
     private float redstoneScale = 1.0F;
@@ -88,7 +94,8 @@ public class WrenchScreen extends Screen {
     protected void init() {
         super.init();
 
-        panelWidth = Math.min(236, Math.max(0, this.width - 24));
+        detailsWidth = this.width >= 418 ? DETAILS_WIDTH : 0;
+        panelWidth = Math.min(246, this.width - 24 - (detailsWidth == 0 ? 0 : detailsWidth + COLUMN_GAP));
         rowHeight = 18;
         redstoneScale = Math.max(0.35F, Math.min(1.0F, Math.min((this.height - 52.0F) / 180.0F, (this.height - 68.0F) / 176.0F)));
         updatePanelHeight();
@@ -108,6 +115,7 @@ public class WrenchScreen extends Screen {
                     : (offItem.getItem() instanceof WrenchItem ? offTag : (mainTag != null ? mainTag : offTag));
             if (targetTag != null) {
                 if (targetTag.contains("ButtonMode")) this.buttonMode = targetTag.getInt("ButtonMode");
+                this.buttonPulseTicks = net.minecraft.util.Mth.clamp(targetTag.getInt("ButtonPulseTicks"), 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS);
                 if (targetTag.contains("SyncWord")) this.syncWord = targetTag.getBoolean("SyncWord");
                 if (targetTag.contains("ActiveTab")) this.activeTab = targetTag.getInt("ActiveTab");
                 if (targetTag.contains("PinCode")) this.pinCode = targetTag.getString("PinCode");
@@ -126,8 +134,7 @@ public class WrenchScreen extends Screen {
         }
         this.customLightOffRange = Math.max(this.customLightRange, Math.min(32, this.customLightOffRange));
 
-        int centerX = this.width / 2;
-        int startX = centerX - (panelWidth / 2);
+        int startX = panelLeft();
         int startY = getPanelTop();
         int contentStartY = startY + 24;
 
@@ -179,6 +186,15 @@ public class WrenchScreen extends Screen {
         this.addRenderableWidget(this.customOffInput);
         updateCustomInputLayout();
         updateCustomInputVisibility();
+        pulseInput = new CenteredEditBox(font, 0, 0, scaledRedstone(74), scaledRedstone(16),
+                Component.translatable("gui.signbuilder.wrench.pulse.duration"),
+                Component.translatable("gui.signbuilder.wrench.pulse.auto"));
+        pulseInput.setBordered(false);
+        pulseInput.setMaxLength(6);
+        pulseInput.setFilter(value -> value.matches("[0-9]{0,3}([.,][0-9]{0,2})?"));
+        pulseInput.setTextColor(SignBuilderUi.TEXT);
+        pulseInput.setValue(buttonPulseTicks == 0 ? "" : formatInputSeconds(buttonPulseTicks));
+        addRenderableWidget(pulseInput);
         updatePinVisibility();
     }
 
@@ -211,30 +227,52 @@ public class WrenchScreen extends Screen {
 
     private static final class CenteredEditBox extends EditBox {
         private final net.minecraft.client.gui.Font textFont;
+        private final Component centeredHint;
 
         private CenteredEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component narration) {
+            this(font, x, y, width, height, narration, null);
+        }
+
+        private CenteredEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height,
+                                Component narration, Component centeredHint) {
             super(font, x, y, width, height, narration);
             this.textFont = font;
+            this.centeredHint = centeredHint;
+        }
+
+        private int textOffset() {
+            return Math.max(0, (getWidth() - textFont.width(getValue())) / 2);
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            super.onClick(mouseX - textOffset(), mouseY);
         }
 
         @Override
         public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
             int originalX = this.getX();
-            int textWidth = this.textFont.width(this.getValue());
-            if (textWidth < this.getWidth()) {
-                this.setX(originalX + (this.getWidth() - textWidth) / 2);
+            int originalY = this.getY();
+            int textY = centeredHint == null ? originalY : originalY + Math.max(0, (getHeight() - textFont.lineHeight) / 2);
+            if (centeredHint != null && getValue().isEmpty() && !isFocused()) {
+                SignBuilderUi.drawNativeControlLabel(guiGraphics, textFont, centeredHint, originalX, originalY,
+                        getWidth(), getHeight(), SignBuilderUi.MUTED);
+                return;
             }
+            this.setX(originalX + textOffset());
+            this.setY(textY);
             try {
                 super.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
             } finally {
                 this.setX(originalX);
+                this.setY(originalY);
             }
         }
     }
 
     private void updateCustomInputLayout() {
         if (this.customOnInput == null) return;
-        int startX = (this.width - panelWidth) / 2;
+        int startX = panelLeft();
         int contentStartY = getPanelTop() + 24;
         int buttonSize = getCycleControlButtonSize();
         int gap = getCycleControlGap();
@@ -317,12 +355,41 @@ public class WrenchScreen extends Screen {
         return String.format(Locale.ROOT, "%.2f", Math.max(0, Math.min(100, ticks)) / 20.0);
     }
 
+    private boolean hasButtonOptions() {
+        return buttonMode == 1 || buttonMode == 3;
+    }
+
+    private void commitPulseInput() {
+        if (pulseInput == null || !pulseInput.isVisible()) return;
+        String value = pulseInput.getValue();
+        int duration = value.isEmpty() ? 0 : parseSecondsToTicks(value, buttonPulseTicks);
+        pulseInput.setValue(duration == 0 ? "" : formatInputSeconds(duration));
+        if (buttonPulseTicks != duration) {
+            buttonPulseTicks = duration;
+            sendSyncPacket(false);
+        }
+    }
+
+    @Override
+    public void onClose() {
+        commitPulseInput();
+        super.onClose();
+    }
+
     private void updatePinVisibility() {
+        if (pulseInput != null) {
+            boolean visible = activeTab == 1 && buttonMode == 1;
+            pulseInput.setVisible(visible);
+            pulseInput.setEditable(visible);
+            pulseInput.setX(panelLeft() + 12);
+            pulseInput.setY(getPanelTop() + 24 + scaledRedstone(124));
+            if (!visible && getFocused() == pulseInput) setFocused(null);
+        }
         if (this.pinInput != null) {
             boolean visible = (this.activeTab == 1 && this.buttonMode == 3);
             this.pinInput.setVisible(visible);
             this.pinInput.setEditable(visible);
-            int startX = (this.width - panelWidth) / 2;
+            int startX = panelLeft();
             int startY = getPanelTop();
             int contentStartY = startY + 24;
             this.pinInput.setX(startX + 12);
@@ -332,6 +399,11 @@ public class WrenchScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (pulseInput != null && pulseInput.isVisible() && pulseInput.isFocused() && (keyCode == 257 || keyCode == 335)) {
+            commitPulseInput();
+            setFocused(null);
+            return true;
+        }
         EditBox focusedCustomInput = getFocusedCustomInput();
         if (focusedCustomInput != null && keyCode != 256) {
             if (keyCode == 257 || keyCode == 335) {
@@ -373,34 +445,70 @@ public class WrenchScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(guiGraphics);
 
-        int centerX = this.width / 2;
-        int startX = centerX - (panelWidth / 2);
+        int startX = panelLeft();
         int startY = getPanelTop();
 
-        SignBuilderUi.drawPanel(guiGraphics, startX, startY, panelWidth, panelHeight);
-        SignBuilderUi.drawHeader(guiGraphics, this.font, startX, Math.max(2, startY - 25), panelWidth, this.title,
-                Component.translatable(customModeEditor ? "gui.signbuilder.wrench.section.custom_light" : (activeTab == 0 ? "gui.signbuilder.wrench.tab.neon" : "gui.signbuilder.wrench.tab.redstone")));
-
-        drawSmartFillIndicator(guiGraphics, startX + panelWidth - 12, startY + 8, mouseX, mouseY);
+        int frameY = startY - 25;
+        int frameWidth = panelWidth + (detailsWidth == 0 ? 0 : COLUMN_GAP + detailsWidth);
+        int accent = activeTab == 0 ? SignBuilderUi.SCREEN_ACCENT : SignBuilderUi.ACCENT;
+        SignBuilderUi.drawPanel(guiGraphics, startX, frameY, frameWidth, 25 + panelHeight);
+        Component smartFill = Component.translatable("gui.signbuilder.smart_fill").copy().append(" · ")
+                .append(Component.translatable(isSmartFillEnabled ? "gui.signbuilder.on" : "gui.signbuilder.off"));
+        SignBuilderUi.drawHeader(guiGraphics, font, startX + 1, frameY + 1, frameWidth - 2, 24,
+                title, smartFill, accent);
 
         renderTabs(guiGraphics, startX, startY, mouseX, mouseY);
+        int contentY = startY + 24;
+        SignBuilderUi.drawInset(guiGraphics, startX + 4, contentY - 1, panelWidth - 8,
+                panelHeight - 28, false);
+        ModeHelp help = activeTab == 0 ? renderNeonTab(guiGraphics, startX, contentY, mouseX, mouseY)
+                : renderRedstoneTab(guiGraphics, startX, contentY, mouseX, mouseY, partialTick);
 
-        Component tooltipToRender = null;
-
-        if (activeTab == 0) {
-            tooltipToRender = renderNeonTab(guiGraphics, startX, startY + 24, mouseX, mouseY);
-        } else {
-            tooltipToRender = renderRedstoneTab(guiGraphics, startX, startY + 24, mouseX, mouseY, partialTick);
+        if (detailsWidth > 0) {
+            renderDetails(guiGraphics, startX + panelWidth + COLUMN_GAP, startY + 4, help, accent);
         }
-
-        int promptY = Math.min(this.height - 10, startY + panelHeight + 6);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui.signbuilder.wrench.close_prompt"), centerX, promptY, 0x888888);
-
-        if (tooltipToRender != null) {
-            guiGraphics.renderTooltip(this.font, tooltipToRender, mouseX, mouseY);
-        }
-
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+        if (help != null && detailsWidth == 0) {
+            setTooltipForNextRenderPass(help.description() == null ? help.title() : help.description());
+        }
+    }
+
+    private void renderDetails(GuiGraphics graphics, int x, int y, ModeHelp help, int accent) {
+        int height = panelHeight - 10;
+        SignBuilderUi.drawInset(graphics, x, y, detailsWidth - 6, height, false);
+        ModeHelp shown = help != null ? help : selectedModeHelp();
+        int textWidth = detailsWidth - 24;
+        SignBuilderUi.drawText(graphics, font, shown.title(), x + 8, y + 9, textWidth, accent);
+        graphics.fill(x + 8, y + 23, x + 8 + textWidth, y + 24, 0xFF405164);
+        if (shown.description() != null) {
+            SignBuilderUi.drawParagraph(graphics, font, shown.description(), x + 8, y + 32, textWidth,
+                    height - 38, SignBuilderUi.MUTED);
+        }
+    }
+
+    private ModeHelp selectedModeHelp() {
+        if (activeTab == 0) {
+            if (customModeEditor) return ModeHelp.forMode(MOD_KEYS[MOD_KEYS.length - 1]);
+            if (currentMode == -1) return new ModeHelp(Component.translatable("gui.signbuilder.wrench.mode.turn_off"), null);
+            String key = getModeTranslationKey(currentMode);
+            return "gui.signbuilder.wrench.mode.legacy".equals(key)
+                    ? new ModeHelp(Component.translatable(key), null) : ModeHelp.forMode(key);
+        }
+        for (int i = 0; i < BUTTON_MODE_VALUES.length; i++) {
+            if (buttonMode == BUTTON_MODE_VALUES[i]) return ModeHelp.forMode(BUTTON_MODE_KEYS[i]);
+        }
+        return ModeHelp.forMode(BUTTON_MODE_KEYS[0]);
+    }
+
+    private record ModeHelp(Component title, Component description) {
+        static ModeHelp forMode(String key) {
+            return new ModeHelp(Component.translatable(key), Component.translatable(key + ".desc"));
+        }
+    }
+
+    private int panelLeft() {
+        int frameWidth = panelWidth + (detailsWidth == 0 ? 0 : detailsWidth + COLUMN_GAP);
+        return (width - frameWidth) / 2;
     }
 
     private void renderTabs(GuiGraphics guiGraphics, int startX, int startY, int mouseX, int mouseY) {
@@ -414,41 +522,32 @@ public class WrenchScreen extends Screen {
         boolean neonHover = mouseX >= neonX && mouseX <= neonX + tabWidth && mouseY >= tabY && mouseY <= tabY + tabHeight;
         boolean redstoneHover = mouseX >= redstoneX && mouseX <= redstoneX + tabWidth && mouseY >= tabY && mouseY <= tabY + tabHeight;
 
-        int neonBg = (activeTab == 0) ? 0xFF244A52 : (neonHover ? 0xFF38414D : 0xFF222A34);
-        int neonBorder = (activeTab == 0) ? 0xFF52DBC8 : 0xFF485463;
-        guiGraphics.fill(neonX, tabY, neonX + tabWidth, tabY + tabHeight, neonBg);
-        guiGraphics.renderOutline(neonX, tabY, tabWidth, tabHeight, neonBorder);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui.signbuilder.wrench.tab.neon"), neonX + tabWidth / 2, tabY + 4, activeTab == 0 ? 0x00FFFF : 0xAAAAAA);
-
-        int redstoneBg = (activeTab == 1) ? 0xFF654624 : (redstoneHover ? 0xFF38414D : 0xFF222A34);
-        int redstoneBorder = (activeTab == 1) ? SignBuilderUi.ACCENT : 0xFF485463;
-        guiGraphics.fill(redstoneX, tabY, redstoneX + tabWidth, tabY + tabHeight, redstoneBg);
-        guiGraphics.renderOutline(redstoneX, tabY, tabWidth, tabHeight, redstoneBorder);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui.signbuilder.wrench.tab.redstone"), redstoneX + tabWidth / 2, tabY + 4, activeTab == 1 ? 0xFFAA00 : 0xAAAAAA);
+        SignBuilderUi.drawControl(guiGraphics, neonX, tabY, tabWidth, tabHeight,
+                SignBuilderUi.SCREEN_ACCENT, activeTab == 0, neonHover, true);
+        SignBuilderUi.drawControlLabel(guiGraphics, font, Component.translatable("gui.signbuilder.wrench.tab.neon"),
+                neonX, tabY, tabWidth, tabHeight, activeTab == 0 ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
+        SignBuilderUi.drawControl(guiGraphics, redstoneX, tabY, tabWidth, tabHeight,
+                SignBuilderUi.ACCENT, activeTab == 1, redstoneHover, true);
+        SignBuilderUi.drawControlLabel(guiGraphics, font, Component.translatable("gui.signbuilder.wrench.tab.redstone"),
+                redstoneX, tabY, tabWidth, tabHeight, activeTab == 1 ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
     }
 
-    private Component renderNeonTab(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY) {
+    private ModeHelp renderNeonTab(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY) {
         if (customModeEditor) {
             return renderCustomCycleEditor(guiGraphics, startX, contentStartY, mouseX, mouseY);
         }
         long time = Util.getMillis();
-        Component tooltipToRender = null;
+        ModeHelp tooltipToRender = null;
 
         for (int i = 0; i < MOD_KEYS.length; i++) {
             int rowY = contentStartY + (i * rowHeight);
             int mode = MODE_VALUES[i];
             boolean isHovered = mouseX >= startX + 4 && mouseX <= startX + panelWidth - 4 && mouseY >= rowY && mouseY < rowY + rowHeight;
 
-            if (mode == currentMode) {
-                guiGraphics.fill(startX + 6, rowY + 1, startX + panelWidth - 6, rowY + rowHeight - 1, 0x3348CDBA);
-                guiGraphics.fill(startX + 6, rowY + 1, startX + 8, rowY + rowHeight - 1, 0xFF52DBC8);
-            } else if ((i & 1) == 0) {
-                guiGraphics.fill(startX + 6, rowY + 1, startX + panelWidth - 6, rowY + rowHeight - 1, 0x11FFFFFF);
-            }
-
-            if (isHovered && tooltipToRender == null) {
-                guiGraphics.fill(startX + 4, rowY, startX + panelWidth - 4, rowY + rowHeight, 0x22FFFFFF);
-                tooltipToRender = Component.translatable(MOD_KEYS[i] + ".desc");
+            SignBuilderUi.drawControl(guiGraphics, startX + 7, rowY + 1, panelWidth - 14, rowHeight - 1,
+                    SignBuilderUi.SCREEN_ACCENT, mode == currentMode, isHovered, true);
+            if (isHovered) {
+                tooltipToRender = ModeHelp.forMode(MOD_KEYS[i]);
             }
 
             int alpha;
@@ -472,14 +571,13 @@ public class WrenchScreen extends Screen {
 
             int textXOffset = (mode == currentMode) ? 26 : 30;
             int textY = rowY + (rowHeight - 8) / 2;
-            guiGraphics.drawString(this.font, displayText, startX + textXOffset, textY, mode == currentMode ? SignBuilderUi.TEXT : 0xFF78DCCF);
+            SignBuilderUi.drawText(guiGraphics, font, displayText, startX + textXOffset, textY, panelWidth - textXOffset - 12, SignBuilderUi.TEXT);
         }
 
         int turnOffY = contentStartY + (MOD_KEYS.length * rowHeight);
         boolean isTurnOffHovered = mouseX >= startX + 4 && mouseX <= startX + panelWidth - 4 && mouseY >= turnOffY && mouseY < turnOffY + rowHeight;
-        if (isTurnOffHovered && tooltipToRender == null) {
-            guiGraphics.fill(startX + 4, turnOffY, startX + panelWidth - 4, turnOffY + rowHeight, 0x44FF0000);
-        }
+        SignBuilderUi.drawControl(guiGraphics, startX + 7, turnOffY + 1, panelWidth - 14, rowHeight - 1,
+                0xFFFF7474, currentMode == -1, isTurnOffHovered, true);
         drawLedCircle(guiGraphics, startX + 16, turnOffY + (rowHeight / 2), 0xFF333333);
 
         Component offText = Component.translatable("gui.signbuilder.wrench.mode.turn_off").withStyle(ChatFormatting.RED);
@@ -488,10 +586,10 @@ public class WrenchScreen extends Screen {
         int offTextY = turnOffY + (rowHeight - 8) / 2;
         guiGraphics.drawString(this.font, offDisplay, startX + offTextOffset, offTextY, 0xFF5555);
 
-        return tooltipToRender;
+        return isTurnOffHovered ? new ModeHelp(offText, null) : tooltipToRender;
     }
 
-    private Component renderCustomCycleEditor(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY) {
+    private ModeHelp renderCustomCycleEditor(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY) {
         SignBuilderUi.drawSectionLabel(guiGraphics, this.font, Component.translatable("gui.signbuilder.wrench.custom_cycle.title"), startX + 10, contentStartY + scaledRedstone(2), panelWidth - 20);
         drawCustomTypeSelector(guiGraphics, startX, contentStartY, mouseX, mouseY);
 
@@ -684,13 +782,13 @@ public class WrenchScreen extends Screen {
     }
 
     private void drawEditorButton(GuiGraphics guiGraphics, int x, int y, int width, int height, Component label, boolean hovered, boolean primary) {
-        guiGraphics.fill(x, y, x + width, y + height, primary ? (hovered ? 0xFF385A4D : 0xFF263D35) : (hovered ? 0xFF38414D : 0xFF222A34));
-        guiGraphics.renderOutline(x, y, width, height, primary ? SignBuilderUi.ACCENT : 0xFF485463);
-        guiGraphics.drawCenteredString(this.font, label, x + width / 2, y + Math.max(0, (height - 8) / 2), primary ? SignBuilderUi.TEXT : 0xFFCCCCCC);
+        SignBuilderUi.drawControl(guiGraphics, x, y, width, height, SignBuilderUi.SCREEN_ACCENT, primary, hovered, true);
+        SignBuilderUi.drawControlLabel(guiGraphics, font, label, x, y, width, height,
+                primary ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
     }
 
-    private Component renderRedstoneTab(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY, float partialTick) {
-        Component tooltip = null;
+    private ModeHelp renderRedstoneTab(GuiGraphics guiGraphics, int startX, int contentStartY, int mouseX, int mouseY, float partialTick) {
+        ModeHelp tooltip = null;
 
         SignBuilderUi.drawSectionLabel(guiGraphics, this.font, Component.translatable("gui.signbuilder.wrench.section.button_mode"), startX + 10, contentStartY + scaledRedstone(2), panelWidth - 20);
 
@@ -698,12 +796,12 @@ public class WrenchScreen extends Screen {
             int rowY = contentStartY + scaledRedstone(16) + (i * scaledRedstone(18));
             int rowHeight = scaledRedstone(16);
             boolean isHovered = mouseX >= startX + 8 && mouseX <= startX + panelWidth - 8 && mouseY >= rowY && mouseY < rowY + rowHeight;
-            if (isHovered) {
-                guiGraphics.fill(startX + 8, rowY, startX + panelWidth - 8, rowY + rowHeight, 0x33FFFFFF);
-                tooltip = Component.translatable(BUTTON_MODE_KEYS[i] + ".desc");
-            }
-
             int modeValue = BUTTON_MODE_VALUES[i];
+            SignBuilderUi.drawControl(guiGraphics, startX + 8, rowY, panelWidth - 16, rowHeight,
+                    SignBuilderUi.ACCENT, buttonMode == modeValue, isHovered, true);
+            if (isHovered) {
+                tooltip = ModeHelp.forMode(BUTTON_MODE_KEYS[i]);
+            }
             int checkColor = (buttonMode == modeValue) ? 0xFF00FF00 : 0xFF444444;
             int checkSize = scaledRedstone(11);
             guiGraphics.renderOutline(startX + 12, rowY + scaledRedstone(2), checkSize, checkSize, checkColor);
@@ -713,7 +811,8 @@ public class WrenchScreen extends Screen {
                         startX + 12 + checkSize - inset, rowY + scaledRedstone(2) + checkSize - inset, 0xFF00FF00);
             }
 
-            guiGraphics.drawString(this.font, Component.translatable(BUTTON_MODE_KEYS[i]), startX + 28, rowY + scaledRedstone(4), BUTTON_MODE_COLORS[i]);
+            SignBuilderUi.drawText(guiGraphics, font, Component.translatable(BUTTON_MODE_KEYS[i]),
+                    startX + 28, rowY + scaledRedstone(4), panelWidth - 40, BUTTON_MODE_COLORS[i]);
         }
 
         if (this.buttonMode == 3) {
@@ -732,19 +831,33 @@ public class WrenchScreen extends Screen {
             guiGraphics.drawCenteredString(this.font, "⏺ REC", recX + recWidth / 2, recY + scaledRedstone(4), 0xFFFFFF);
 
             if (isRecHovered) {
-                tooltip = Component.translatable("gui.signbuilder.wrench.pin.rec_tooltip");
+                tooltip = new ModeHelp(Component.translatable("gui.signbuilder.wrench.pin.title"),
+                        Component.translatable("gui.signbuilder.wrench.pin.rec_tooltip"));
             }
         }
 
-        int scopeTitleY = contentStartY + scaledRedstone(this.buttonMode == 3 ? 146 : 112);
+        if (buttonMode == 1) {
+            int px = pulseInput.getX();
+            int py = pulseInput.getY();
+            SignBuilderUi.drawSectionLabel(guiGraphics, font, Component.translatable("gui.signbuilder.wrench.pulse.duration"),
+                    startX + 10, contentStartY + scaledRedstone(112), panelWidth - 20);
+            SignBuilderUi.drawInset(guiGraphics, px, py, pulseInput.getWidth(), pulseInput.getHeight(), pulseInput.isFocused());
+            if (pulseInput.isMouseOver(mouseX, mouseY)) {
+                tooltip = new ModeHelp(Component.translatable("gui.signbuilder.wrench.pulse.duration"),
+                        Component.translatable("gui.signbuilder.wrench.pulse.help"));
+            }
+        }
+
+        int scopeTitleY = contentStartY + scaledRedstone(hasButtonOptions() ? 146 : 112);
         SignBuilderUi.drawSectionLabel(guiGraphics, this.font, Component.translatable("gui.signbuilder.wrench.scope.title"), startX + 10, scopeTitleY, panelWidth - 20);
 
-        int scopeRowY = contentStartY + scaledRedstone(this.buttonMode == 3 ? 160 : 126);
+        int scopeRowY = contentStartY + scaledRedstone(hasButtonOptions() ? 160 : 126);
         int scopeRowHeight = scaledRedstone(16);
         boolean isScopeHovered = mouseX >= startX + 8 && mouseX <= startX + panelWidth - 8 && mouseY >= scopeRowY && mouseY < scopeRowY + scopeRowHeight;
         if (isScopeHovered) {
             guiGraphics.fill(startX + 8, scopeRowY, startX + panelWidth - 8, scopeRowY + scopeRowHeight, 0x33FFFFFF);
-            tooltip = Component.translatable("gui.signbuilder.wrench.scope.desc");
+            tooltip = new ModeHelp(Component.translatable("gui.signbuilder.wrench.scope.title"),
+                    Component.translatable("gui.signbuilder.wrench.scope.desc"));
         }
 
         int scopeCheckColor = syncWord ? 0xFF00FF00 : 0xFF444444;
@@ -758,25 +871,6 @@ public class WrenchScreen extends Screen {
         guiGraphics.drawString(this.font, Component.translatable(syncWord ? "gui.signbuilder.wrench.scope.word" : "gui.signbuilder.wrench.scope.single"), startX + 28, scopeRowY + scaledRedstone(4), syncWord ? 0x55FF55 : 0xAAAAAA);
 
         return tooltip;
-    }
-
-    private void drawSmartFillIndicator(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
-        int color = isSmartFillEnabled ? 0xFF00FF00 : 0xFFFF0000;
-        int glowColor = isSmartFillEnabled ? 0x6600FF00 : 0x66FF0000;
-
-        graphics.fill(x - 2, y - 2, x + 6, y + 6, 0xFF111111);
-        graphics.fill(x - 1, y - 1, x + 5, y + 5, 0xFF333333);
-
-        graphics.fill(x - 1, y - 1, x + 5, y + 5, glowColor);
-        graphics.fill(x, y, x + 4, y + 4, color);
-        graphics.fill(x, y, x + 2, y + 2, 0xAAFFFFFF);
-
-        if (mouseX >= x - 2 && mouseX <= x + 6 && mouseY >= y - 2 && mouseY <= y + 6) {
-            Component sfPrefix = Component.translatable("gui.signbuilder.smart_fill");
-            Component sfState = Component.translatable(this.isSmartFillEnabled ? "gui.signbuilder.on" : "gui.signbuilder.off")
-                    .withStyle(isSmartFillEnabled ? ChatFormatting.GREEN : ChatFormatting.RED);
-            graphics.renderTooltip(this.font, sfPrefix.copy().append(": ").append(sfState), mouseX, mouseY);
-        }
     }
 
     private void drawLedCircle(GuiGraphics guiGraphics, int x, int y, int color) {
@@ -795,11 +889,21 @@ public class WrenchScreen extends Screen {
     }
 
     private void sendSyncPacket(boolean startRecording) {
-        ModMessages.sendToServer(new WrenchModeC2SPacket(currentMode, this.detectsMonsters, this.detectsAnimals, this.buttonMode, this.syncWord, this.activeTab, this.pinCode, startRecording, this.customLightOnTicks, this.customLightOffTicks, this.customLightType, this.customLightRange, this.customLightOffRange, this.customLightCloseDelayTicks, this.customLightNightOnly, this.customLightPlayers, this.customLightLowPower, this.customLightLookOnly));
+        ModMessages.sendToServer(new WrenchModeC2SPacket(currentMode, this.detectsMonsters, this.detectsAnimals, this.buttonMode, this.syncWord, this.activeTab, this.pinCode, startRecording, this.customLightOnTicks, this.customLightOffTicks, this.customLightType, this.customLightRange, this.customLightOffRange, this.customLightCloseDelayTicks, this.customLightNightOnly, this.customLightPlayers, this.customLightLowPower, this.customLightLookOnly, buttonPulseTicks));
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (pulseInput != null && pulseInput.isVisible()) {
+            if (button == 0 && pulseInput.isMouseOver(mouseX, mouseY)) {
+                setFocused(pulseInput);
+                return pulseInput.mouseClicked(mouseX, mouseY, button);
+            }
+            if (pulseInput.isFocused()) {
+                commitPulseInput();
+                setFocused(null);
+            }
+        }
         if (button == 0 && this.activeTab == 0 && this.customModeEditor) {
             int contentStartY = getPanelTop() + 24;
             if (clickCustomInput(this.customOnInput, contentStartY + scaledRedstone(62), mouseX, mouseY, button)) {
@@ -832,7 +936,7 @@ public class WrenchScreen extends Screen {
             this.setFocused(null);
         }
         if (button == 0) {
-            int startX = (this.width - panelWidth) / 2;
+            int startX = panelLeft();
             int startY = getPanelTop();
 
             int tabY = startY + 4;
@@ -1143,7 +1247,7 @@ public class WrenchScreen extends Screen {
                     }
                 }
 
-                int scopeRowY = contentStartY + scaledRedstone(this.buttonMode == 3 ? 160 : 126);
+                int scopeRowY = contentStartY + scaledRedstone(hasButtonOptions() ? 160 : 126);
                 int scopeRowHeight = scaledRedstone(16);
                 if (mouseX >= startX + 8 && mouseX <= startX + panelWidth - 8 && mouseY >= scopeRowY && mouseY < scopeRowY + scopeRowHeight) {
                     this.syncWord = !this.syncWord;

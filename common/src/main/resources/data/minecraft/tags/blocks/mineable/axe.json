@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "signbuilder:signpost",
+    "signbuilder:signpost_arm",
+    "signbuilder:long_signpost_arm",
+    "signbuilder:arch_panel"
+  ]
+}

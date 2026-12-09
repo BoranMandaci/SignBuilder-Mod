@@ -1,5 +1,9 @@
 package com.boran.signbuilder.block.entity;
 
+import com.boran.signbuilder.util.LcdTextEffects;
+import com.boran.signbuilder.util.LcdDocument;
+import com.boran.signbuilder.util.LcdPixelArt;
+import com.boran.signbuilder.util.LcdLoopContent;
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.config.SignBuilderConfig;
 import com.boran.signbuilder.util.StorageAccess;
@@ -53,10 +57,39 @@ public class LcdScreenBlockEntity extends BlockEntity {
     private int widgetBR = 0;
     private int fontStyle = 0;
     private int visualAnim = 0;
+    private LcdPixelArt pixelArt = LcdPixelArt.EMPTY;
+    private boolean pixelArtOutput;
+
     private boolean loopEnabled = false;
     private boolean loopShuffle = false;
     private int loopTransition = 1;
     private int[] loopAnims = new int[0];
+    private List<LcdLoopContent> loopContent = List.of();
+    private LcdLoopContent.Document lastLoopDocument;
+    private String[] resolvedLoopDocument;
+    private long loopDocumentTick;
+
+    public LcdLoopContent getLoopContent(int index) {
+        return index >= 0 && index < loopContent.size() ? loopContent.get(index) : LcdLoopContent.EMPTY;
+    }
+
+    public void setLoopContent(List<LcdLoopContent> content) {
+        loopContent = List.copyOf(content);
+        lastLoopDocument = null;
+    }
+
+    public String[] resolveLoopDocument(LcdLoopContent.Document document, @Nullable Level level) {
+        long tick = level == null ? 0 : level.getGameTime();
+        if (lastLoopDocument != document || tick - loopDocumentTick >= 4 || tick < loopDocumentTick) {
+            lastLoopDocument = document;
+            loopDocumentTick = tick;
+            resolvedLoopDocument = new String[document.lines().size()];
+            for (int i = 0; i < resolvedLoopDocument.length; i++) {
+                resolvedLoopDocument[i] = LcdTextFormatter.resolveAll(document.lines().get(i), level, worldPosition);
+            }
+        }
+        return resolvedLoopDocument;
+    }
     private int[] loopDurations = new int[0];
     private int[] loopColors = new int[0];
     private String[] loopTexts1 = new String[0];
@@ -65,6 +98,22 @@ public class LcdScreenBlockEntity extends BlockEntity {
     private int[] loopModes2 = new int[0];
     private int[] loopAligns = new int[0];
 
+    public static final int VISUAL_ANIMATION_COUNT = 70;
+    public static final int REMOVED_SIGNAL_ROUTE = 61;
+    public static final int LOOP_PIXEL_ART = 65;
+    public static final int STORAGE_SHELF_CARDS = 6;
+    public static final int STORAGE_SHIPMENT_BOARD = 7;
+    public static final int STORAGE_HEATMAP = 8;
+    public static final int STORAGE_CRITICAL_BOARD = 9;
+    public static final int STORAGE_STYLE_COUNT = STORAGE_CRITICAL_BOARD + 1;
+
+    public static int normalizeLoopAnimation(int animation) {
+        return animation == LOOP_PIXEL_ART ? animation : normalizeVisualAnimation(animation);
+    }
+
+    public static int normalizeVisualAnimation(int animation) {
+        return animation == REMOVED_SIGNAL_ROUTE || animation == LOOP_PIXEL_ART ? 0 : net.minecraft.util.Mth.clamp(animation, 0, VISUAL_ANIMATION_COUNT);
+    }
     public static final int MAX_LOOP_STEPS = 64;
     public static final int MAX_LINKED_STORAGES = 32;
     public static final double MAX_LINK_DISTANCE = 48.0;
@@ -100,6 +149,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     private int storageUniqueTypes = 0;
     private int storageNetRatePerHour = 0;
     private byte[] storageSlotFills = new byte[0];
+    private byte[] storageContainerFill = new byte[0];
     private int[] storageSlotPalette = new int[0];
     private int[] storageSlotCounts = new int[0];
     private ItemStack[] storageItemStacks = new ItemStack[0];
@@ -111,7 +161,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
 
     private transient final int[] flowTotalHistory = new int[FLOW_RING_SIZE];
     private transient final long[] flowTickHistory = new long[FLOW_RING_SIZE];
-    private transient final Map<String, int[]> flowItemHistory = new HashMap<>();
+    private transient final Map<String, ItemFlowHistory> flowItemHistory = new HashMap<>();
     private transient int flowHead = 0;
     private transient int flowSampleCount = 0;
     private transient long lastFlowSampleTick = -100L;
@@ -126,8 +176,8 @@ public class LcdScreenBlockEntity extends BlockEntity {
     public int cachedHeightBlocks = 1;
     public long lastCacheUpdateTick = -100L;
 
-    public String cachedResolvedLine1 = "";
-    public String cachedResolvedLine2 = "";
+    private int[] documentStyles = new int[0];
+    private String[] resolvedLines = { "" };
     public long lastResolvedTick = -100L;
     public String lastResolvedRawText = null;
 
@@ -162,7 +212,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     }
 
     public void setMode(int mode) {
-        this.mode = Math.max(0, Math.min(9, mode));
+        this.mode = LcdTextEffects.normalize(mode);
         setChanged();
         sync();
     }
@@ -172,7 +222,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     }
 
     public void setMode2(int mode2) {
-        this.mode2 = Math.max(0, Math.min(9, mode2));
+        this.mode2 = LcdTextEffects.normalize(mode2);
         setChanged();
         sync();
     }
@@ -322,7 +372,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     }
 
     public void setVisualAnim(int visualAnim) {
-        this.visualAnim = Math.max(0, Math.min(60, visualAnim));
+        this.visualAnim = normalizeVisualAnimation(visualAnim);
         setChanged();
         sync();
     }
@@ -395,15 +445,15 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.loopModes2 = new int[count];
         this.loopAligns = new int[count];
         for (int i = 0; i < count; i++) {
-            this.loopAnims[i] = Math.max(0, Math.min(60, anims[i]));
+            this.loopAnims[i] = normalizeLoopAnimation(anims[i]);
             int dur = (durations != null && i < durations.length) ? durations[i] : 6;
             this.loopDurations[i] = Math.max(1, Math.min(999, dur));
             int col = (colors != null && i < colors.length) ? colors[i] : -1;
             this.loopColors[i] = (col < 0) ? Math.max(-2, col) : (col & 0xFFFFFF);
             this.loopTexts1[i] = (texts1 != null && i < texts1.length && texts1[i] != null) ? texts1[i] : "";
             this.loopTexts2[i] = (texts2 != null && i < texts2.length && texts2[i] != null) ? texts2[i] : "";
-            this.loopModes1[i] = (modes1 != null && i < modes1.length && modes1[i] >= 0 && modes1[i] <= 9) ? modes1[i] : -1;
-            this.loopModes2[i] = (modes2 != null && i < modes2.length && modes2[i] >= 0 && modes2[i] <= 9) ? modes2[i] : -1;
+            this.loopModes1[i] = (modes1 != null && i < modes1.length) ? LcdTextEffects.override(modes1[i]) : -1;
+            this.loopModes2[i] = (modes2 != null && i < modes2.length) ? LcdTextEffects.override(modes2[i]) : -1;
             this.loopAligns[i] = (aligns != null && i < aligns.length && aligns[i] >= 0 && aligns[i] <= 2) ? aligns[i] : -1;
         }
         setChanged();
@@ -421,8 +471,19 @@ public class LcdScreenBlockEntity extends BlockEntity {
     private String cachedLoopLine2 = "";
     private long lastLoopTick = -100L;
 
+    public static String clampSceneText(String text) {
+        if (text == null) return "";
+        if (text.length() <= 128) return text;
+        return text.substring(0, Character.isHighSurrogate(text.charAt(127)) ? 127 : 128);
+    }
+
+    public boolean hasSceneOverlay(int index) {
+        return index >= 0 && index < loopTexts1.length
+                && (!loopTexts1[index].isEmpty() || !loopTexts2[index].isEmpty());
+    }
+
     public String getLoopResolvedLine(int stepIdx, int line, @Nullable Level level) {
-        if (stepIdx >= 0 && stepIdx < (loopAnims != null ? loopAnims.length : 0) && loopAnims[stepIdx] == 0) {
+        if (stepIdx >= 0 && stepIdx < loopAnims.length) {
             String raw1 = (loopTexts1 != null && stepIdx < loopTexts1.length && loopTexts1[stepIdx] != null) ? loopTexts1[stepIdx] : "";
             String raw2 = (loopTexts2 != null && stepIdx < loopTexts2.length && loopTexts2[stepIdx] != null) ? loopTexts2[stepIdx] : "";
             if (!raw1.isEmpty() || !raw2.isEmpty()) {
@@ -444,11 +505,11 @@ public class LcdScreenBlockEntity extends BlockEntity {
                 }
             }
         }
-        return getResolvedLine(line, level);
+        return stepIdx >= 0 && stepIdx < loopAnims.length && loopAnims[stepIdx] != 0 ? "" : getResolvedLine(line, level);
     }
 
     public int getLoopEffectiveMode(int stepIdx, int line) {
-        if (stepIdx >= 0 && stepIdx < (loopAnims != null ? loopAnims.length : 0) && loopAnims[stepIdx] == 0) {
+        if (stepIdx >= 0 && stepIdx < loopAnims.length) {
             if (line == 0 && loopModes1 != null && stepIdx < loopModes1.length && loopModes1[stepIdx] >= 0) {
                 return loopModes1[stepIdx];
             }
@@ -460,7 +521,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     }
 
     public int getLoopEffectiveAlign(int stepIdx) {
-        if (stepIdx >= 0 && stepIdx < (loopAnims != null ? loopAnims.length : 0) && loopAnims[stepIdx] == 0) {
+        if (stepIdx >= 0 && stepIdx < loopAnims.length) {
             if (loopAligns != null && stepIdx < loopAligns.length && loopAligns[stepIdx] >= 0) {
                 return loopAligns[stepIdx];
             }
@@ -495,7 +556,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
             return new LoopPlaybackState(0, 1, -1, 0L, 6000L, 0.0f, false, 0);
         }
         if (n == 1) {
-            int anim = Math.max(0, Math.min(60, anims[0]));
+            int anim = normalizeLoopAnimation(anims[0]);
             int col = (colors != null && colors.length > 0) ? colors[0] : -1;
             long stepMs = ((durations != null && durations.length > 0) ? Math.max(1, Math.min(999, durations[0])) : 6) * 1000L;
             long el = Math.floorMod(timeMs, stepMs);
@@ -561,13 +622,13 @@ public class LcdScreenBlockEntity extends BlockEntity {
                         }
                     }
                 }
-                int anim = Math.max(0, Math.min(60, anims[idx]));
+                int anim = normalizeLoopAnimation(anims[idx]);
                 int col = (colors != null && idx < colors.length) ? colors[idx] : -1;
                 return new LoopPlaybackState(idx, anim, col, elapsedMs, stepMs, intensity, outgoing, effTrans);
             }
             posMs -= stepMs;
         }
-        return new LoopPlaybackState(0, Math.max(0, Math.min(60, anims[0])), -1, 0L, 6000L, 0.0f, false, 0);
+        return new LoopPlaybackState(0, normalizeLoopAnimation(anims[0]), -1, 0L, 6000L, 0.0f, false, 0);
     }
 
     public boolean hasLinkedStorage() {
@@ -630,6 +691,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         if (pos != null) {
             this.linkedStoragePositions.add(pos.immutable());
         }
+        this.storageContainerFill = new byte[0];
         resetFlowHistory();
         this.lastResolvedRawText = null;
         setChanged();
@@ -648,6 +710,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
                 }
             }
         }
+        this.storageContainerFill = new byte[0];
         resetFlowHistory();
         this.lastResolvedRawText = null;
         setChanged();
@@ -669,7 +732,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
     }
 
     public void setStorageStyle(int style) {
-        this.storageStyle = Math.max(0, Math.min(5, style));
+        this.storageStyle = net.minecraft.util.Mth.clamp(style, 0, STORAGE_STYLE_COUNT - 1);
         setChanged();
         sync();
     }
@@ -779,6 +842,10 @@ public class LcdScreenBlockEntity extends BlockEntity {
 
     public int getStorageUniqueTypes() {
         return storageUniqueTypes;
+    }
+
+    public int getStorageContainerFill(int index) {
+        return index >= 0 && index < storageContainerFill.length ? storageContainerFill[index] : -1;
     }
 
     public byte[] getStorageSlotFills() {
@@ -924,6 +991,8 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
     }
 
+    private record ItemFlowHistory(ItemStack representative, String name, int[] counts) {}
+
     public List<LocatedContainer> locateItemInContainers(Level level, ItemStack target) {
         List<LocatedContainer> found = new ArrayList<>();
         if (level == null || level.isClientSide() || target == null || target.isEmpty() || this.linkedStoragePositions.isEmpty()) {
@@ -986,18 +1055,33 @@ public class LcdScreenBlockEntity extends BlockEntity {
     private static int computeRatePerHour(int delta, long tickSpan) {
         if (delta == 0) return 0;
         double denomTicks = Math.max(200.0, (double) tickSpan);
-        return (int) Math.round(delta * (72000.0 / denomTicks));
+        return (int) Math.max(-Integer.MAX_VALUE, Math.min(Integer.MAX_VALUE, Math.round(delta * (72000.0 / denomTicks))));
+    }
+
+    public LcdPixelArt getPixelArt() {
+        return pixelArt;
+    }
+
+    public boolean isPixelArtOutput() {
+        return pixelArtOutput;
+    }
+
+    public void setPixelArt(LcdPixelArt art, boolean output) {
+        pixelArt = art;
+        pixelArtOutput = output;
+        setChanged();
+    }
+
+    public LoopPlaybackState getLoopPlayback(long timeMs) {
+        return resolveLoopPlayback(loopAnims, loopDurations, loopColors, loopShuffle, loopTransition,
+                worldPosition.asLong(), timeMs);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, LcdScreenBlockEntity entity) {
-        if (level.isClientSide()) return;
-        if (entity.linkedStoragePositions.isEmpty()) return;
-        if (Math.floorMod(level.getGameTime() + pos.asLong(), 10L) != 0L) return;
-
-        BlockPos masterPos = LcdScreenBlock.getMasterPos(level, pos, state);
-        if (!pos.equals(masterPos)) return;
-
-        entity.refreshStorageStats(level);
+        if (level.isClientSide() || entity.linkedStoragePositions.isEmpty()
+                || Math.floorMod(level.getGameTime() + pos.asLong(), 10L) != 0L) return;
+        if (state.getValue(LcdScreenBlock.UP) || state.getValue(LcdScreenBlock.LEFT)) return;
+        if (pos.equals(LcdScreenBlock.getMasterPos(level, pos, state))) entity.refreshStorageStats(level);
     }
 
     public void refreshStorageStats(Level level) {
@@ -1005,10 +1089,14 @@ public class LcdScreenBlockEntity extends BlockEntity {
 
         double maxDistSq = MAX_LINK_DISTANCE * MAX_LINK_DISTANCE;
         List<StorageAccess.StorageViewHandle> handles = new ArrayList<>(this.linkedStoragePositions.size());
+        List<Integer> handleLinks = new ArrayList<>(this.linkedStoragePositions.size());
+        byte[] containerFill = new byte[this.linkedStoragePositions.size()];
+        Arrays.fill(containerFill, (byte) -1);
         Set<BlockPos> visitedPositions = new HashSet<>();
         Set<Object> visitedIdentities = Collections.newSetFromMap(new IdentityHashMap<>());
 
-        for (BlockPos sPos : this.linkedStoragePositions) {
+        for (int link = 0; link < linkedStoragePositions.size(); link++) {
+            BlockPos sPos = linkedStoragePositions.get(link);
             if (sPos == null) continue;
             if (this.worldPosition.distSqr(sPos) > maxDistSq) continue;
             if (!level.isLoaded(sPos)) continue;
@@ -1023,9 +1111,17 @@ public class LcdScreenBlockEntity extends BlockEntity {
             if (identityKey != null && !visitedIdentities.add(identityKey)) continue;
 
             handles.add(handle);
+            handleLinks.add(link);
         }
 
-        if (handles.isEmpty()) return;
+        if (handles.isEmpty()) {
+            if (!Arrays.equals(storageContainerFill, containerFill)) {
+                storageContainerFill = containerFill;
+                setChanged();
+                sync();
+            }
+            return;
+        }
 
         int totalSlots = 0;
         for (StorageAccess.StorageViewHandle h : handles) {
@@ -1047,7 +1143,10 @@ public class LcdScreenBlockEntity extends BlockEntity {
         Map<Item, List<Integer>> aggIndicesByItem = new IdentityHashMap<>();
         int[] globalSlotIdxRef = {0};
 
-        for (StorageAccess.StorageViewHandle handle : handles) {
+        for (int handleIndex = 0; handleIndex < handles.size(); handleIndex++) {
+            StorageAccess.StorageViewHandle handle = handles.get(handleIndex);
+            double initialFill = slotRatioSumRef[0];
+            int firstSlot = globalSlotIdxRef[0];
             handle.forEachSlot((stack, count, slotCap) -> {
                 int slotIdx = globalSlotIdxRef[0];
                 int safeCap = Math.max(1, slotCap);
@@ -1104,6 +1203,12 @@ public class LcdScreenBlockEntity extends BlockEntity {
                 }
                 globalSlotIdxRef[0] = slotIdx + 1;
             });
+            int visitedSlots = globalSlotIdxRef[0] - firstSlot;
+            if (visitedSlots > 0) {
+                double ratio = (slotRatioSumRef[0] - initialFill) / visitedSlots;
+                int percent = ratio <= 0 ? 0 : ratio >= 1 ? 100 : net.minecraft.util.Mth.clamp((int) Math.round(ratio * 100), 1, 99);
+                containerFill[handleLinks.get(handleIndex)] = (byte) percent;
+            }
         }
 
         int totalItems = StorageAccess.clampLongToInt(totalItemsRef[0]);
@@ -1132,18 +1237,19 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.flowTotalHistory[ringIdx] = totalItems;
             this.flowTickHistory[ringIdx] = gameTime;
 
-            for (int[] hist : this.flowItemHistory.values()) {
-                hist[ringIdx] = 0;
+            for (ItemFlowHistory history : this.flowItemHistory.values()) {
+                history.counts()[ringIdx] = 0;
             }
             for (AggregatedItem agg : rawAggList) {
                 if (!agg.key.isEmpty()) {
-                    int[] hist = this.flowItemHistory.computeIfAbsent(agg.key, k -> new int[FLOW_RING_SIZE]);
-                    hist[ringIdx] = agg.totalCount;
+                    ItemFlowHistory history = this.flowItemHistory.computeIfAbsent(agg.key,
+                            k -> new ItemFlowHistory(agg.repStack, agg.name, new int[FLOW_RING_SIZE]));
+                    history.counts()[ringIdx] = agg.totalCount;
                 }
             }
             if (this.flowItemHistory.size() > 512) {
                 this.flowItemHistory.entrySet().removeIf(e -> {
-                    for (int v : e.getValue()) {
+                    for (int v : e.getValue().counts()) {
                         if (v != 0) return false;
                     }
                     return true;
@@ -1196,10 +1302,20 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
 
         if (this.flowSampleCount >= 2 && newestRingIdx >= 0 && oldestRingIdx >= 0) {
+            if (this.storageStyle == STORAGE_SHIPMENT_BOARD && this.storageFilterMode != 2) {
+                Set<String> knownItems = new HashSet<>();
+                for (AggregatedItem item : combinedItems) knownItems.add(item.key);
+                for (Map.Entry<String, ItemFlowHistory> row : this.flowItemHistory.entrySet()) {
+                    ItemFlowHistory history = row.getValue();
+                    if (history.counts()[oldestRingIdx] > 0 && !knownItems.contains(row.getKey())) {
+                        combinedItems.add(new AggregatedItem(history.representative(), history.name()));
+                    }
+                }
+            }
             for (AggregatedItem item : combinedItems) {
-                int[] hist = this.flowItemHistory.get(item.key);
-                if (hist != null) {
-                    int delta = item.totalCount - hist[oldestRingIdx];
+                ItemFlowHistory history = this.flowItemHistory.get(item.key);
+                if (history != null) {
+                    int delta = item.totalCount - history.counts()[oldestRingIdx];
                     item.ratePerHour = computeRatePerHour(delta, tickSpan);
                 }
             }
@@ -1264,6 +1380,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
                 || (this.storageTotalSlots != totalSlots)
                 || (this.storageUniqueTypes != uniqueTypes)
                 || (this.storageNetRatePerHour != computedNetRateHr)
+                || !Arrays.equals(this.storageContainerFill, containerFill)
                 || !Arrays.equals(this.storageSlotFills, slotFills)
                 || !Arrays.equals(this.storageSlotPalette, slotPalette)
                 || !Arrays.equals(this.storageSlotCounts, slotCounts)
@@ -1294,6 +1411,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.storageUniqueTypes = uniqueTypes;
             this.storageNetRatePerHour = computedNetRateHr;
             this.storageSlotFills = slotFills;
+            this.storageContainerFill = containerFill;
             this.storageSlotPalette = slotPalette;
             this.storageSlotCounts = slotCounts;
             this.storageItemStacks = nextStacks;
@@ -1406,6 +1524,9 @@ public class LcdScreenBlockEntity extends BlockEntity {
     public void copyFrom(LcdScreenBlockEntity other) {
         if (other == null) return;
         this.text = other.text;
+        this.documentStyles = other.documentStyles;
+        this.pixelArt = other.pixelArt;
+        this.pixelArtOutput = other.pixelArtOutput;
         this.mode = other.mode;
         this.mode2 = other.mode2;
         this.align = other.align;
@@ -1424,6 +1545,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.loopEnabled = other.loopEnabled;
         this.loopShuffle = other.loopShuffle;
         this.loopTransition = other.loopTransition;
+        setLoopContent(other.loopContent);
         this.loopAnims = other.loopAnims != null ? other.loopAnims.clone() : new int[0];
         this.loopDurations = other.loopDurations != null ? other.loopDurations.clone() : new int[0];
         this.loopColors = other.loopColors != null ? other.loopColors.clone() : new int[0];
@@ -1456,6 +1578,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.storageTotalSlots = other.storageTotalSlots;
         this.storageUniqueTypes = other.storageUniqueTypes;
         this.storageNetRatePerHour = other.storageNetRatePerHour;
+        this.storageContainerFill = other.storageContainerFill.clone();
         this.storageSlotFills = other.storageSlotFills != null ? other.storageSlotFills.clone() : new byte[0];
         this.storageSlotPalette = other.storageSlotPalette != null ? other.storageSlotPalette.clone() : new int[0];
         this.storageSlotCounts = other.storageSlotCounts != null ? other.storageSlotCounts.clone() : new int[0];
@@ -1479,24 +1602,37 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.lastWidgetTick = -100L;
     }
 
-    public String getResolvedLine(int line, @Nullable Level level) {
+    public int[] getDocumentStyles() {
+        return documentStyles.clone();
+    }
+
+    public void setDocumentStyles(int[] styles) {
+        documentStyles = LcdDocument.sanitizeStyles(styles);
+    }
+
+    public int getDocumentStyle(int index) {
+        if (index < documentStyles.length) return documentStyles[index];
+        return index == 0 ? mode : index == 1 ? mode2 : 0;
+    }
+
+    public String[] getResolvedLines(@Nullable Level level) {
         String raw = getText();
-        long currentTick = level != null ? level.getGameTime() : 0L;
-        boolean hasVars = raw.indexOf('{') >= 0;
-        if (lastResolvedRawText == null || !lastResolvedRawText.equals(raw) || (hasVars && currentTick - lastResolvedTick >= 4L)) {
+        long tick = level != null ? level.getGameTime() : 0L;
+        if (!raw.equals(lastResolvedRawText) || (raw.indexOf('{') >= 0 && tick - lastResolvedTick >= 4L)) {
             lastResolvedRawText = raw;
-            lastResolvedTick = currentTick;
-            String rawL1 = raw;
-            String rawL2 = "";
-            int nl = raw.indexOf('\n');
-            if (nl >= 0) {
-                rawL1 = raw.substring(0, nl);
-                rawL2 = raw.substring(nl + 1);
+            lastResolvedTick = tick;
+            var lines = LcdDocument.split(raw);
+            resolvedLines = new String[lines.size()];
+            for (int i = 0; i < resolvedLines.length; i++) {
+                resolvedLines[i] = LcdTextFormatter.resolveAll(lines.get(i), level, worldPosition);
             }
-            cachedResolvedLine1 = LcdTextFormatter.resolveAll(rawL1, level, this.worldPosition);
-            cachedResolvedLine2 = LcdTextFormatter.resolveAll(rawL2, level, this.worldPosition);
         }
-        return line == 0 ? cachedResolvedLine1 : cachedResolvedLine2;
+        return resolvedLines;
+    }
+
+    public String getResolvedLine(int line, @Nullable Level level) {
+        String[] lines = getResolvedLines(level);
+        return line >= 0 && line < lines.length ? lines[line] : "";
     }
 
     public String getResolvedWidgetText(int corner, @Nullable Level level) {
@@ -1526,7 +1662,10 @@ public class LcdScreenBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        if (!pixelArt.isEmpty()) tag.put("LcdPixelArt", pixelArt.save());
+        if (pixelArtOutput) tag.putBoolean("LcdPixelArtOutput", true);
         tag.putString("LcdText", getText());
+        if (documentStyles.length > 0) tag.putIntArray("LcdDocumentStyles", documentStyles);
         tag.putInt("LcdMode", this.mode);
         tag.putInt("LcdMode2", this.mode2);
         tag.putInt("LcdAlign", this.align);
@@ -1593,6 +1732,8 @@ public class LcdScreenBlockEntity extends BlockEntity {
                 if (this.loopAligns != null && i < this.loopAligns.length && this.loopAligns[i] >= 0) {
                     sTag.putInt("Align", this.loopAligns[i]);
                 }
+                LcdLoopContent content = getLoopContent(i);
+                if (!content.isEmpty()) sTag.put("Content", content.save());
                 loopStepList.add(sTag);
             }
             tag.put("LcdLoopStepList", loopStepList);
@@ -1628,6 +1769,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         }
         tag.put("StorageWatchlist", watchTagList);
 
+        if (storageContainerFill.length > 0) tag.putByteArray("StorageContainerFill", storageContainerFill);
         if (this.storageSlotFills != null && this.storageSlotFills.length > 0) {
             tag.putByteArray("StorageSlots", this.storageSlotFills);
         }
@@ -1663,9 +1805,17 @@ public class LcdScreenBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        pixelArt = LcdPixelArt.load(tag.getCompound("LcdPixelArt"));
+        pixelArtOutput = tag.getBoolean("LcdPixelArtOutput");
+        if (!tag.contains("LcdPixelArt") && tag.contains("LcdScenes")) {
+            LcdPixelArt oldLogo = LcdPixelArt.fromLegacyLogo(tag.getCompound("LcdScenes").getString("Logo"));
+            if (oldLogo != null) pixelArt = oldLogo;
+        }
         if (tag.contains("LcdText")) this.text = tag.getString("LcdText");
-        if (tag.contains("LcdMode")) this.mode = tag.getInt("LcdMode");
-        if (tag.contains("LcdMode2")) this.mode2 = tag.getInt("LcdMode2");
+        documentStyles = LcdDocument.sanitizeStyles(tag.getIntArray("LcdDocumentStyles"));
+        lastResolvedRawText = null;
+        if (tag.contains("LcdMode")) this.mode = LcdTextEffects.normalize(tag.getInt("LcdMode"));
+        if (tag.contains("LcdMode2")) this.mode2 = LcdTextEffects.normalize(tag.getInt("LcdMode2"));
         else this.mode2 = this.mode;
         if (tag.contains("LcdAlign")) this.align = tag.getInt("LcdAlign");
         if (tag.contains("LcdSpeed")) this.speed = tag.getInt("LcdSpeed");
@@ -1683,7 +1833,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         if (tag.contains("LcdWidgetBR")) this.widgetBR = tag.getInt("LcdWidgetBR");
         else if (tag.contains("LcdShowDay") && tag.getBoolean("LcdShowDay")) this.widgetBR = 4;
         if (tag.contains("LcdFontStyle")) this.fontStyle = tag.getInt("LcdFontStyle");
-        if (tag.contains("LcdVisualAnim")) this.visualAnim = tag.getInt("LcdVisualAnim");
+        this.visualAnim = normalizeVisualAnimation(tag.getInt("LcdVisualAnim"));
         this.ownerUuid = tag.hasUUID("LcdOwnerUuid") ? tag.getUUID("LcdOwnerUuid") : null;
         this.ownerName = tag.contains("LcdOwnerName") ? tag.getString("LcdOwnerName") : "";
         this.locked = tag.contains("LcdLocked") && tag.getBoolean("LcdLocked");
@@ -1701,6 +1851,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
         this.loopEnabled = tag.contains("LcdLoopEnabled") && tag.getBoolean("LcdLoopEnabled");
         this.loopShuffle = tag.contains("LcdLoopShuffle") && tag.getBoolean("LcdLoopShuffle");
         this.loopTransition = tag.contains("LcdLoopTransition") ? Math.max(0, Math.min(9, tag.getInt("LcdLoopTransition"))) : 1;
+        setLoopContent(List.of());
         if (tag.contains("LcdLoopStepList", Tag.TAG_LIST)) {
             ListTag list = tag.getList("LcdLoopStepList", Tag.TAG_COMPOUND);
             int count = Math.min(MAX_LOOP_STEPS, list.size());
@@ -1712,18 +1863,22 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.loopModes1 = new int[count];
             this.loopModes2 = new int[count];
             this.loopAligns = new int[count];
+            List<LcdLoopContent> content = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 CompoundTag sTag = list.getCompound(i);
-                this.loopAnims[i] = Math.max(0, Math.min(60, sTag.getInt("Anim")));
+                this.loopAnims[i] = normalizeLoopAnimation(sTag.getInt("Anim"));
+                content.add(LcdLoopContent.load(sTag.getCompound("Content"))
+                        .forStep(this.loopAnims[i] == 0, this.loopAnims[i] == LOOP_PIXEL_ART));
                 this.loopDurations[i] = Math.max(1, Math.min(999, sTag.contains("Dur") ? sTag.getInt("Dur") : 6));
                 int col = sTag.contains("Col") ? sTag.getInt("Col") : -1;
                 this.loopColors[i] = (col < 0) ? Math.max(-2, col) : (col & 0xFFFFFF);
-                this.loopTexts1[i] = sTag.getString("Text1");
-                this.loopTexts2[i] = sTag.getString("Text2");
-                this.loopModes1[i] = sTag.contains("Mode1") ? Math.max(0, Math.min(9, sTag.getInt("Mode1"))) : -1;
-                this.loopModes2[i] = sTag.contains("Mode2") ? Math.max(0, Math.min(9, sTag.getInt("Mode2"))) : -1;
+                this.loopTexts1[i] = clampSceneText(sTag.getString("Text1"));
+                this.loopTexts2[i] = clampSceneText(sTag.getString("Text2"));
+                this.loopModes1[i] = sTag.contains("Mode1") ? LcdTextEffects.normalize(sTag.getInt("Mode1")) : -1;
+                this.loopModes2[i] = sTag.contains("Mode2") ? LcdTextEffects.normalize(sTag.getInt("Mode2")) : -1;
                 this.loopAligns[i] = sTag.contains("Align") ? Math.max(0, Math.min(2, sTag.getInt("Align"))) : -1;
             }
+            setLoopContent(content);
         } else if (tag.contains("LcdLoopAnims", Tag.TAG_INT_ARRAY)) {
             int[] rawAnims = tag.getIntArray("LcdLoopAnims");
             int[] rawDurs = tag.contains("LcdLoopDurations", Tag.TAG_INT_ARRAY) ? tag.getIntArray("LcdLoopDurations") : new int[0];
@@ -1738,7 +1893,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.loopModes2 = new int[count];
             this.loopAligns = new int[count];
             for (int i = 0; i < count; i++) {
-                this.loopAnims[i] = Math.max(0, Math.min(60, rawAnims[i]));
+                this.loopAnims[i] = normalizeLoopAnimation(rawAnims[i]);
                 this.loopDurations[i] = Math.max(1, Math.min(999, i < rawDurs.length ? rawDurs[i] : 6));
                 int col = i < rawCols.length ? rawCols[i] : -1;
                 this.loopColors[i] = (col < 0) ? Math.max(-2, col) : (col & 0xFFFFFF);
@@ -1773,7 +1928,7 @@ public class LcdScreenBlockEntity extends BlockEntity {
             this.linkedStoragePositions.add(BlockPos.of(tag.getLong("LinkedStoragePos")));
         }
         if (tag.contains("StorageMonitorMode")) this.storageMonitorMode = tag.getInt("StorageMonitorMode");
-        if (tag.contains("StorageStyle")) this.storageStyle = Math.max(0, Math.min(5, tag.getInt("StorageStyle")));
+        if (tag.contains("StorageStyle")) this.storageStyle = net.minecraft.util.Mth.clamp(tag.getInt("StorageStyle"), 0, STORAGE_STYLE_COUNT - 1);
         if (tag.contains("StorageFilterMode")) this.storageFilterMode = Math.max(0, Math.min(2, tag.getInt("StorageFilterMode")));
         if (tag.contains("StorageFlowMode")) this.storageFlowMode = Math.max(0, Math.min(2, tag.getInt("StorageFlowMode")));
         if (tag.contains("StoragePct")) this.storagePercent = tag.getInt("StoragePct");
@@ -1796,6 +1951,8 @@ public class LcdScreenBlockEntity extends BlockEntity {
             }
         }
 
+        byte[] fills = tag.getByteArray("StorageContainerFill");
+        storageContainerFill = fills.length == linkedStoragePositions.size() ? fills : new byte[0];
         if (tag.contains("StorageSlots", Tag.TAG_BYTE_ARRAY)) {
             this.storageSlotFills = tag.getByteArray("StorageSlots");
         } else {

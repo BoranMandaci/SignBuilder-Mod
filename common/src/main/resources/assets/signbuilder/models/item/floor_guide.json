@@ -1,0 +1,17 @@
+{
+  "parent": "signbuilder:block/floor_guide",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        215,
+        0
+      ],
+      "scale": [
+        0.67,
+        0.67,
+        0.67
+      ]
+    }
+  }
+}

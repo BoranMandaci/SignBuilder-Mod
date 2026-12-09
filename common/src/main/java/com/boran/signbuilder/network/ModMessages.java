@@ -24,7 +24,26 @@ public class ModMessages {
     public static final ResourceLocation LOCATE_STORAGE_ITEM = new ResourceLocation("signbuilder", "locate_storage_item");
     public static final ResourceLocation HIGHLIGHT_CHESTS = new ResourceLocation("signbuilder", "highlight_chests");
 
+    private static void registerSignPacket(NetworkManager.Side side, ResourceLocation id,
+                                           java.util.function.Function<FriendlyByteBuf, ? extends SignPacket> reader) {
+        NetworkManager.registerReceiver(side, id, (buf, context) -> {
+            SignPacket packet = reader.apply(buf);
+            context.queue(() -> packet.handle(context));
+        });
+    }
+
     public static void register() {
+        LargeDisplayEdits.register();
+        registerSignPacket(NetworkManager.Side.C2S, SignDisplayPackets.MapPlan.ID, SignDisplayPackets.MapPlan::read);
+        registerSignPacket(NetworkManager.Side.C2S, SignDisplayPackets.Directory.ID, SignDisplayPackets.Directory::read);
+        registerSignPacket(NetworkManager.Side.C2S, SignDisplayPackets.Guide.ID, SignDisplayPackets.Guide::read);
+        registerSignPacket(NetworkManager.Side.C2S, SignDisplayPackets.Storefront.ID, SignDisplayPackets.Storefront::read);
+        registerSignPacket(NetworkManager.Side.C2S, SignpostEditPacket.ID, SignpostEditPacket::read);
+        registerSignPacket(NetworkManager.Side.C2S, ArchBlueprintPacket.ID, ArchBlueprintPacket::read);
+        registerSignPacket(NetworkManager.Side.C2S, CycleLetterCasePacket.ID, CycleLetterCasePacket::read);
+        EnvExecutor.runInEnv(Env.CLIENT, () -> () -> registerSignPacket(NetworkManager.Side.S2C,
+                CoveredFloorGuidePacket.ID, CoveredFloorGuidePacket::read));
+
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, BRUSH_COLOR, (buf, context) -> {
             BrushColorPacket packet = new BrushColorPacket(buf);
             context.queue(() -> packet.handle(context));
@@ -98,6 +117,11 @@ public class ModMessages {
     }
 
     public static <MSG> void sendToServer(MSG message) {
+        if (message instanceof SignPacket packet) {
+            if (packet instanceof SignDisplayPackets.Storefront) LargeDisplayEdits.send(packet.id(), packet.encode());
+            else NetworkManager.sendToServer(packet.id(), packet.encode());
+            return;
+        }
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
         if (message instanceof BrushColorPacket packet) {
@@ -132,7 +156,7 @@ public class ModMessages {
             NetworkManager.sendToServer(APPLY_BACKPLATE_INK, buf);
         } else if (message instanceof UpdateLcdScreenC2SPacket packet) {
             packet.toBytes(buf);
-            NetworkManager.sendToServer(UPDATE_LCD_SCREEN, buf);
+            LargeDisplayEdits.send(UPDATE_LCD_SCREEN, buf);
         } else if (message instanceof BlueprintDirectionC2SPacket packet) {
             packet.toBytes(buf);
             NetworkManager.sendToServer(BLUEPRINT_DIRECTION, buf);

@@ -105,6 +105,12 @@ public class PaintBrushItem extends Item {
         BlockState state = level.getBlockState(pos);
         BlockEntity blockEntity = level.getBlockEntity(pos);
 
+        if (blockEntity instanceof com.boran.signbuilder.block.entity.ArchPanelEntity panel && player != null) {
+            boolean rear = com.boran.signbuilder.block.ArchPanelBlock.rearSide(state, pos, context.getClickedFace(), player.getEyePosition());
+            ItemStack glyph = panel.glyph(rear);
+            return glyph.isEmpty() ? InteractionResult.PASS : paintArchGlyph(panel, rear, glyph, player, stack, context);
+        }
+
         if (state.getBlock() instanceof com.boran.signbuilder.block.GridSignBlock && blockEntity instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity gridBe) {
             return handleGridSignInteraction(level, pos, state, gridBe, player, stack, context);
         }
@@ -157,8 +163,8 @@ public class PaintBrushItem extends Item {
         if (player != null && player.isShiftKeyDown() && !targetBackplate && isLetterBlock) {
             if (!level.isClientSide()) {
                 int copiedColor = letterEntity.isRainbow() ? -1 : letterEntity.getRgbColor();
-                stack.getOrCreateTag().putInt("SelectedColor", copiedColor);
-                if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [Rainbow]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
+                com.boran.signbuilder.util.SignItemData.update(stack, t -> t.putInt("SelectedColor", copiedColor));
+                if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [").append(Component.translatable("color.signbuilder.rainbow")).append("]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
                 else player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [#" + String.format("%06X", copiedColor).toUpperCase() + "]").withStyle(Style.EMPTY.withColor(copiedColor)), true);
             }
             level.playSound(null, targetPos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6F, 1.2F);
@@ -235,6 +241,41 @@ public class PaintBrushItem extends Item {
         }
 
         return InteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    private InteractionResult paintArchGlyph(com.boran.signbuilder.block.entity.ArchPanelEntity panel, boolean rear,
+                                            ItemStack glyph, Player player, ItemStack brush, UseOnContext context) {
+        Level level = context.getLevel();
+        if (!player.mayBuild() || !level.mayInteract(player, panel.getBlockPos())) return InteractionResult.FAIL;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        var paint = com.boran.signbuilder.util.SignItemData.read(brush);
+        var style = com.boran.signbuilder.util.SignItemData.readBlock(glyph);
+        SignMaterial currentMaterial = LetterBlock.getGlyphMaterial(glyph);
+        if (player.isShiftKeyDown()) {
+            int sampled = style.getBoolean("IsRainbow") ? -1 : style.contains("RGBColor") ? style.getInt("RGBColor") : 0xFFFFFF;
+            com.boran.signbuilder.util.SignItemData.update(brush, data -> {
+                data.putInt("SelectedColor", sampled);
+                if (currentMaterial == SignMaterial.DEFAULT) data.remove("SelectedMaterial");
+                else data.putString("SelectedMaterial", currentMaterial.getSerializedName());
+            });
+            player.displayClientMessage(Component.translatable("message.signbuilder.color_copied"), true);
+            return InteractionResult.SUCCESS;
+        }
+        int color = paint.getInt("SelectedColor");
+        boolean hasMaterial = paint.contains("SelectedMaterial");
+        SignMaterial material = hasMaterial ? parseMaterial(paint.getString("SelectedMaterial")) : null;
+        if (hasMaterial && !tryConsumeMaterial(player, currentMaterial, material, 1)) {
+            player.displayClientMessage(Component.translatable("message.signbuilder.missing_material").withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        ItemStack styled = applyToGlyph(glyph, material, color, hasMaterial);
+        styled.getOrCreateTagElement("BlockEntityTag").putString("id", "signbuilder:letter_block_entity");
+        panel.setGlyph(rear, styled);
+        level.playSound(null, panel.getBlockPos(), SoundEvents.DYE_USE, SoundSource.BLOCKS, 1F, 1F);
+        if (player != null && !player.isCreative()) {
+            brush.hurtAndBreak(1, player, owner -> owner.broadcastBreakEvent(context.getHand()));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     private boolean determineIfBackFace(BlockState state, Direction clickedFace, @Nullable Player player, int rotation) {
@@ -557,7 +598,7 @@ public class PaintBrushItem extends Item {
             case "minecraft:crimson_planks" -> SignMaterial.CRIMSON_PLANKS;
             case "minecraft:warped_planks" -> SignMaterial.WARPED_PLANKS;
             case "minecraft:mossy_stone_bricks" -> SignMaterial.MOSSY_STONE_BRICKS;
-            default -> SignMaterial.DEFAULT;
+            default -> LetterBlock.MATERIAL.getValue(matString.toLowerCase(java.util.Locale.ROOT)).orElse(SignMaterial.DEFAULT);
         };
     }
 
@@ -675,14 +716,15 @@ public class PaintBrushItem extends Item {
             if (!level.isClientSide()) {
                 if (cell != null) {
                     int copiedColor = cell.rainbow ? -1 : cell.color;
-                    CompoundTag t = stack.getOrCreateTag();
-                    t.putInt("SelectedColor", copiedColor);
-                    if (cell.material != SignMaterial.DEFAULT) {
-                        t.putString("SelectedMaterial", cell.material.name());
-                    } else {
-                        t.remove("SelectedMaterial");
-                    }
-                    if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [Rainbow]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
+                    com.boran.signbuilder.util.SignItemData.update(stack, t -> {
+                        t.putInt("SelectedColor", copiedColor);
+                        if (cell.material != SignMaterial.DEFAULT) {
+                            t.putString("SelectedMaterial", cell.material.name());
+                        } else {
+                            t.remove("SelectedMaterial");
+                        }
+                    });
+                    if (copiedColor == -1) player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [").append(Component.translatable("color.signbuilder.rainbow")).append("]").withStyle(Style.EMPTY.withColor(0xFF55FF)), true);
                     else player.displayClientMessage(Component.translatable("message.signbuilder.color_copied").append(" [#" + String.format("%06X", copiedColor).toUpperCase() + "]").withStyle(Style.EMPTY.withColor(copiedColor)), true);
                 }
             }

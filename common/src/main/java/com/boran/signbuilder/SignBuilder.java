@@ -1,11 +1,14 @@
 package com.boran.signbuilder;
 
 import com.boran.signbuilder.block.GridSignBlock;
+import com.boran.signbuilder.block.FloorGuideSurface;
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.LetterBlock;
 import com.boran.signbuilder.block.ModBlocks;
+import com.boran.signbuilder.block.entity.FloorGuideEntity;
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
 import com.boran.signbuilder.block.entity.ModBlockEntities;
+import com.boran.signbuilder.client.ClientHooks;
 import com.boran.signbuilder.config.SignBuilderConfig;
 import com.boran.signbuilder.item.ModCreativeModeTabs;
 import com.boran.signbuilder.item.ModItems;
@@ -22,6 +25,7 @@ import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -44,9 +48,12 @@ public class SignBuilder {
 
         ModBlockEntities.register();
         ModMenuTypes.register();
+        com.boran.signbuilder.item.MaterialSignpostRecipe.register();
         ModCreativeModeTabs.register();
 
         ModMessages.register();
+        dev.architectury.event.events.common.TickEvent.SERVER_LEVEL_POST.register(
+                com.boran.signbuilder.block.entity.CoveredFloorGuides::restore);
 
         BlockEvent.BREAK.register((level, pos, state, player, xp) -> {
             if (!level.isClientSide() && state.getBlock() instanceof LcdScreenBlock) {
@@ -87,6 +94,16 @@ public class SignBuilder {
             if (player.isShiftKeyDown()) {
                 Level level = player.level();
                 BlockState state = level.getBlockState(pos);
+
+                if (hand == InteractionHand.MAIN_HAND && held.isEmpty() && face == Direction.UP
+                        && player.mayBuild() && level.mayInteract(player, pos)
+                        && FloorGuideSurface.fromSupport(state) != FloorGuideSurface.FLAT) {
+                    var guide = FloorGuideEntity.at(level, pos);
+                    if (guide != null && guide.isSurfaceMounted()) {
+                        if (level.isClientSide()) EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClientHooks.openFloorGuide(guide));
+                        return EventResult.interruptTrue();
+                    }
+                }
 
                 if (!level.isClientSide() && state.getBlock() instanceof GridSignBlock) {
                     return EventResult.interruptFalse();
