@@ -8,9 +8,11 @@ import com.boran.signbuilder.block.entity.GridSignBlockEntity;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -45,6 +47,10 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
         Player player = context.getPlayer();
         Level level = player.level;
         if (level == null || !level.isLoaded(pos)) return;
+
+        ItemStack mainHand = player.getMainHandItem();
+        ItemStack usedStack = matchesGlyph(mainHand) ? mainHand : player.getOffhandItem();
+        if (!matchesGlyph(usedStack)) return;
 
         com.boran.signbuilder.server.ServerGridModeState.setGridSize(player.getUUID(), this.gridSize);
 
@@ -111,6 +117,9 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
         }
 
         int backOffset = GridSignBlock.getBackOffset(this.gridSize);
+        if (targetState.getBlock() instanceof GridSignBlock && serverIsBack
+                && level.getBlockEntity(pos) instanceof GridSignBlockEntity grid && !grid.hasBackplate()
+                && com.boran.signbuilder.block.GlassSignMount.isMounted(level, pos, targetState)) return;
         if (serverIsBack && !GridSignBlock.isBackIndex(targetIndex, this.gridSize)) {
             targetIndex += backOffset;
         } else if (!serverIsBack && GridSignBlock.isBackIndex(targetIndex, this.gridSize)) {
@@ -215,6 +224,7 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
                 }
             } else {
                 if (face == Direction.UP || face == Direction.DOWN) return;
+                if (!com.boran.signbuilder.block.GlassSignMount.acceptsFace(targetState, face)) return;
                 targetPos = pos.relative(face);
                 targetState = level.getBlockState(targetPos); if (!targetState.isAir() && !targetState.getMaterial().isReplaceable()) return;
             }
@@ -325,26 +335,25 @@ public record PlaceGridLetterC2SPacket(BlockPos pos, Direction face, Direction p
                 gridBe.setFrontGlyphGlowInked(false);
             }
 
-            ItemStack mainHand = player.getMainHandItem();
-            ItemStack usedStack = ItemStack.EMPTY;
-            if (mainHand.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof LetterBlock) {
-                usedStack = mainHand;
-            } else {
-                ItemStack offHand = player.getOffhandItem();
-                if (offHand.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof LetterBlock) {
-                    usedStack = offHand;
-                }
-            }
-            CompoundTag beTag = usedStack.getTagElement("BlockEntityTag");
-            boolean itemGlowInked = beTag != null && beTag.getBoolean("IsGlowInked");
+            CompoundTag glyphData = usedStack.getTagElement("BlockEntityTag");
+            int color = glyphData != null && glyphData.contains("RGBColor") ? glyphData.getInt("RGBColor") : 0xFFFFFF;
+            boolean rainbow = glyphData != null && glyphData.getBoolean("IsRainbow");
+            boolean glowInked = glyphData != null && glyphData.getBoolean("IsGlowInked");
+            SignMaterial material = LetterBlock.getGlyphMaterial(usedStack);
+            gridBe.setCell(col, row, gridSize, isBack, character, material, color, rainbow, 0, glowInked);
 
-            gridBe.setCell(col, row, gridSize, isBack, character, SignMaterial.DEFAULT, 0xFFFFFF, false, 0, itemGlowInked);
-
-            if (!player.isCreative() && !usedStack.isEmpty()) {
+            if (!player.isCreative()) {
                 usedStack.shrink(1);
             }
 
             level.playSound(null, targetPos, targetState.getSoundType().getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.8F);
         }
+    }
+
+    private boolean matchesGlyph(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item)
+                || !(item.getBlock() instanceof LetterBlock glyph)) return false;
+        var id = Registry.BLOCK.getKey(glyph);
+        return id.getNamespace().equals("signbuilder") && id.getPath().equals(character);
     }
 }

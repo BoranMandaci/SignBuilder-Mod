@@ -1,5 +1,6 @@
 package com.boran.signbuilder.client.render;
 
+import com.boran.signbuilder.block.GlassSignMount;
 import com.boran.signbuilder.block.SignMaterial;
 import com.boran.signbuilder.block.entity.GridSignBlockEntity;
 import com.boran.signbuilder.client.render.cache.GridSignRenderCache;
@@ -22,6 +23,11 @@ public class GridSignBlockEntityRenderer implements BlockEntityRenderer<GridSign
     public GridSignBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    static boolean isOffsetIntoPane(GridSignBlockEntity grid) {
+        return grid.getLevel() != null && !grid.hasBackplate()
+                && GlassSignMount.isPaneMount(grid.getLevel(), grid.getBlockPos(), grid.getBlockState());
+    }
+
     @Override
     public int getViewDistance() {
         return 64;
@@ -41,6 +47,10 @@ public class GridSignBlockEntityRenderer implements BlockEntityRenderer<GridSign
 
     @Override
     public void render(GridSignBlockEntity entity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (!isOffsetIntoPane(entity)) renderModel(entity, poseStack, bufferSource, packedLight, packedOverlay);
+    }
+
+    void renderModel(GridSignBlockEntity entity, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (entity.getLevel() == null) return;
 
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -48,6 +58,12 @@ public class GridSignBlockEntityRenderer implements BlockEntityRenderer<GridSign
         if (cache == null) return;
 
         poseStack.pushPose();
+        if (!cache.hasBackplate) {
+            var state = entity.getBlockState();
+            var facing = state.getValue(com.boran.signbuilder.block.GridSignBlock.FACING);
+            double offset = GlassSignMount.offset(entity.getLevel(), entity.getBlockPos(), state);
+            poseStack.translate(facing.getStepX() * offset, 0, facing.getStepZ() * offset);
+        }
         if (cache.rotationDegrees != 0) {
             poseStack.translate(0.5, 0.0, 0.5);
             poseStack.mulPose(Vector3f.YP.rotationDegrees(cache.rotationDegrees));

@@ -15,6 +15,9 @@ loom {
     // accessWidenerPath = project(":common").loom.accessWidenerPath
 
     forge {
+        mixinConfig "signbuilder.mixins.json"
+        mixinConfig "signbuilder.client.mixins.json"
+        mixinConfig "signbuilder.forge.client.mixins.json"
         // convertAccessWideners = true
         // extraAccessWideners.add loom.accessWidenerPath.get().asFile.name
     }

@@ -1,0 +1,23 @@
+{
+  "parent": "signbuilder:block/signpost_arm",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "textures": {
+    "frame": "signbuilder:block/sign_metal_frame",
+    "wood": "signbuilder:block/sign_arm_steel_face",
+    "band": "signbuilder:block/sign_metal_frame",
+    "particle": "signbuilder:block/sign_metal_frame"
+  }
+}

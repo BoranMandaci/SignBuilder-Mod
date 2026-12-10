@@ -1,0 +1,19 @@
+{
+  "type": "signbuilder:material_signpost",
+  "category": "building",
+  "pattern": [
+    " S ",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:copper_block"
+    }
+  },
+  "result": {
+    "count": 4,
+    "item": "signbuilder:signpost"
+  },
+  "structure": "copper"
+}

@@ -43,16 +43,37 @@ public class BlueprintUndoC2SPacket {
             hand = InteractionHand.OFF_HAND;
         }
 
-        if (stack.hasTag() && stack.getTag().contains("UndoHistory")) {
-            long[] history = stack.getTag().getLongArray("UndoHistory");
+        if (!(stack.getItem() instanceof com.boran.signbuilder.item.SignBlueprintItem)) return;
+        var tag = stack.getOrCreateTag();
+        if (!tag.isEmpty() && tag.contains("UndoHistory")) {
+            long[] history = tag.getLongArray("UndoHistory");
             Level level = player.level;
+            var archPlacement = tag.hasUUID(com.boran.signbuilder.item.ArchBlueprint.HISTORY)
+                    ? tag.getUUID(com.boran.signbuilder.item.ArchBlueprint.HISTORY) : null;
+            if (archPlacement != null && !level.dimension().location().toString().equals(tag.getString("ArchPlacementDimension"))) return;
 
             List<ItemStack> itemsToRefund = new ArrayList<>();
             List<BlockPos> positionsToClear = new ArrayList<>();
 
             for (long posLong : history) {
                 BlockPos pos = BlockPos.of(posLong);
+                if (archPlacement != null) {
+                    if (!level.hasChunkAt(pos) || !level.mayInteract(player, pos) ||
+                            !(level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.ArchPanelEntity panel)
+                            || !archPlacement.equals(panel.placement())) continue;
+                    positionsToClear.add(pos);
+                    if (!player.isCreative()) {
+                        itemsToRefund.add(new ItemStack(ModBlocks.ARCH_PANEL_ITEM.get()));
+                        ItemStack coating = panel.recoverCoating();
+                        if (!coating.isEmpty()) itemsToRefund.add(coating);
+                        if (!panel.glyph().isEmpty()) itemsToRefund.add(panel.glyph().copy());
+                        if (!panel.glyph(true).isEmpty()) itemsToRefund.add(panel.glyph(true).copy());
+                    }
+                    continue;
+                }
                 BlockState state = level.getBlockState(pos);
+                if (state.is(ModBlocks.ARCH_PANEL.get()) || state.is(ModBlocks.SIGNPOST.get())
+                        || state.is(ModBlocks.SIGNPOST_ARM.get()) || state.is(ModBlocks.LONG_SIGNPOST_ARM.get())) continue;
 
                 ResourceLocation blockKey = Registry.BLOCK.getKey(state.getBlock());
                 if (blockKey != null && blockKey.getNamespace().equals("signbuilder")) {
@@ -113,7 +134,11 @@ public class BlueprintUndoC2SPacket {
                     stack.hurtAndBreak(1, player, (p) -> p.broadcastBreakEvent(finalHand));
                 }
 
-                stack.getTag().remove("UndoHistory");
+                com.boran.signbuilder.util.SignItemData.update(stack, t -> {
+                    t.remove("UndoHistory");
+                    t.remove(com.boran.signbuilder.item.ArchBlueprint.HISTORY);
+                    t.remove("ArchPlacementDimension");
+                });
 
                 if (player.getServer() != null) {
                     Advancement adv = player.getServer().getAdvancements().getAdvancement(new ResourceLocation("signbuilder", "ctrl_z"));

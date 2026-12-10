@@ -1,6 +1,7 @@
 package com.boran.signbuilder.client.render;
 
 import com.boran.signbuilder.block.BackplateBlock;
+import com.boran.signbuilder.block.GlassSignMount;
 import com.boran.signbuilder.block.LetterBlock;
 import com.boran.signbuilder.block.ModBlocks;
 import com.boran.signbuilder.block.SignRotation;
@@ -68,12 +69,29 @@ public class LetterBlockEntityRenderer implements BlockEntityRenderer<LetterBloc
         return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(1000000.0);
     }
 
+
+    static boolean isOffsetIntoPane(LetterBlockEntity letter) {
+        var state = letter.getBlockState();
+        return letter.getLevel() != null && state.getBlock() instanceof LetterBlock && letter.getSize() <= 1
+                && !letter.isLinkedMultiblockPart() && !letter.hasBackplate()
+                && GlassSignMount.isPaneMount(letter.getLevel(), letter.getBlockPos(), state);
+    }
+
     @Override
     public void render(LetterBlockEntity entity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (!isOffsetIntoPane(entity)) renderModel(entity, poseStack, bufferSource, packedOverlay);
+    }
+
+    void renderModel(LetterBlockEntity entity, PoseStack poseStack, MultiBufferSource bufferSource, int packedOverlay) {
         if (entity.isLinkedMultiblockPart()) {
             LetterBlockEntity master = entity.getEffectiveMaster();
             if (master != null && master != entity) {
-                return;
+
+                net.minecraft.core.BlockPos offset = master.getBlockPos().subtract(entity.getBlockPos());
+                poseStack.pushPose();
+                poseStack.translate(offset.getX(), offset.getY(), offset.getZ());
+                renderModel(master, poseStack, bufferSource, packedOverlay);
+                poseStack.popPose();
             }
         }
 
@@ -117,6 +135,10 @@ public class LetterBlockEntityRenderer implements BlockEntityRenderer<LetterBloc
         }
 
         poseStack.pushPose();
+        if (cache.size == 1 && !cache.hasBackplate) {
+            double offset = GlassSignMount.offset(entity.getLevel(), entity.getBlockPos(), cache.state);
+            poseStack.translate(cache.facing.getStepX() * offset, 0, cache.facing.getStepZ() * offset);
+        }
         applyRotation(poseStack, cache.state, entity, cache.size <= 1);
         poseStack.translate(cache.offsetX, 0.0, cache.offsetZ);
         if (cache.size > 1) poseStack.scale((float) cache.modelScale, (float) cache.modelScale, (float) cache.modelScale);

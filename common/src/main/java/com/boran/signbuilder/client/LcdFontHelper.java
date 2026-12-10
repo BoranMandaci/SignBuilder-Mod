@@ -1,6 +1,7 @@
 package com.boran.signbuilder.client;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -62,10 +63,48 @@ public class LcdFontHelper {
         return FONT_BASE_STYLES[FONT_VANILLA];
     }
 
+    public static final int RGB_FORMAT_LENGTH = 14;
+
+    public static int rgbAt(String text, int at) {
+        if (at + RGB_FORMAT_LENGTH > text.length() || text.charAt(at) != '\u00A7'
+                || Character.toLowerCase(text.charAt(at + 1)) != 'x') return -1;
+        int color = 0;
+        for (int index = at + 2; index < at + RGB_FORMAT_LENGTH; index += 2) {
+            int digit = Character.digit(text.charAt(index + 1), 16);
+            if (text.charAt(index) != '\u00A7' || digit < 0) return -1;
+            color = (color << 4) | digit;
+        }
+        return color;
+    }
+
     public static FormattedCharSequence toFormatted(String text, int fontStyle) {
         if (text == null || text.isEmpty()) return FormattedCharSequence.EMPTY;
         Style baseStyle = getBaseStyle(fontStyle);
-        return sink -> StringDecomposer.iterateFormatted(text, 0, baseStyle, baseStyle, sink);
+        if (!text.contains("\u00A7x") && !text.contains("\u00A7X")) {
+            return sink -> StringDecomposer.iterateFormatted(text, 0, baseStyle, baseStyle, sink);
+        }
+        return sink -> {
+            Style current = baseStyle;
+            for (int i = 0; i < text.length(); ) {
+                if (text.charAt(i) == '\u00A7') {
+                    if (i + 1 == text.length()) break;
+                    int rgb = rgbAt(text, i);
+                    if (rgb >= 0) {
+                        current = baseStyle.withColor(rgb);
+                        i += RGB_FORMAT_LENGTH;
+                        continue;
+                    }
+                    ChatFormatting format = ChatFormatting.getByCode(Character.toLowerCase(text.charAt(i + 1)));
+                    if (format != null) current = format == ChatFormatting.RESET ? baseStyle : current.applyLegacyFormat(format);
+                    i += 2;
+                    continue;
+                }
+                int cp = text.codePointAt(i);
+                if (!sink.accept(i, current, cp)) return false;
+                i += Character.charCount(cp);
+            }
+            return true;
+        };
     }
 
     private static final int CACHE_SIZE = 256;

@@ -1,5 +1,13 @@
 package com.boran.signbuilder.network;
 
+import com.boran.signbuilder.util.LcdTextEffects;
+import com.boran.signbuilder.util.LcdPixelArt;
+import com.boran.signbuilder.util.LcdLoopContent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import com.boran.signbuilder.util.LcdDocument;
 import com.boran.signbuilder.block.LcdScreenBlock;
 import com.boran.signbuilder.block.entity.LcdScreenBlockEntity;
 import dev.architectury.networking.NetworkManager;
@@ -15,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class UpdateLcdScreenC2SPacket {
     private final BlockPos pos;
@@ -54,18 +63,25 @@ public class UpdateLcdScreenC2SPacket {
     private final boolean locked;
     private final List<String> allowedPlayers;
 
-    public UpdateLcdScreenC2SPacket(BlockPos pos, String text, int mode, int mode2, int align, int speed, int fontSize,
-                                    int color, boolean rainbow, boolean glow,
-                                    int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR,
-                                    int fontStyle, int visualAnim, int storageMonitorMode, int storageStyle,
-                                    int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
-                                    boolean loopEnabled, boolean loopShuffle, int loopTransition,
-                                    int[] loopAnims, int[] loopDurations, int[] loopColors,
-                                    String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns) {
-        this(pos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR,
-                fontStyle, visualAnim, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
-                loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
-                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns, false, false, List.of());
+    private int[] documentStyles = new int[0];
+    private List<LcdLoopContent> loopContent = List.of();
+
+    public UpdateLcdScreenC2SPacket withLoopContent(List<LcdLoopContent> content) {
+        this.loopContent = List.copyOf(content);
+        return this;
+    }
+    private LcdPixelArt pixelArt;
+
+    public UpdateLcdScreenC2SPacket withDocumentStyles(int[] styles) {
+        this.documentStyles = LcdDocument.sanitizeStyles(styles);
+        return this;
+    }
+    private boolean pixelArtOutput;
+
+    public UpdateLcdScreenC2SPacket withPixelArt(LcdPixelArt art, boolean output) {
+        this.pixelArt = art;
+        this.pixelArtOutput = output;
+        return this;
     }
 
     public UpdateLcdScreenC2SPacket(BlockPos pos, String text, int mode, int mode2, int align, int speed, int fontSize,
@@ -122,14 +138,15 @@ public class UpdateLcdScreenC2SPacket {
         this.loopModes2 = new int[lLen];
         this.loopAligns = new int[lLen];
         for (int i = 0; i < lLen; i++) {
-            this.loopAnims[i] = loopAnims[i];
-            this.loopDurations[i] = (loopDurations != null && i < loopDurations.length) ? loopDurations[i] : 6;
-            this.loopColors[i] = (loopColors != null && i < loopColors.length) ? loopColors[i] : -1;
-            this.loopTexts1[i] = (loopTexts1 != null && i < loopTexts1.length && loopTexts1[i] != null) ? loopTexts1[i] : "";
-            this.loopTexts2[i] = (loopTexts2 != null && i < loopTexts2.length && loopTexts2[i] != null) ? loopTexts2[i] : "";
-            this.loopModes1[i] = (loopModes1 != null && i < loopModes1.length) ? loopModes1[i] : -1;
-            this.loopModes2[i] = (loopModes2 != null && i < loopModes2.length) ? loopModes2[i] : -1;
-            this.loopAligns[i] = (loopAligns != null && i < loopAligns.length) ? loopAligns[i] : -1;
+            this.loopAnims[i] = LcdScreenBlockEntity.normalizeLoopAnimation(loopAnims[i]);
+            this.loopDurations[i] = Math.max(1, Math.min(999, (loopDurations != null && i < loopDurations.length) ? loopDurations[i] : 6));
+            int c = (loopColors != null && i < loopColors.length) ? loopColors[i] : -1;
+            this.loopColors[i] = (c < 0) ? Math.max(-2, c) : (c & 0xFFFFFF);
+            this.loopTexts1[i] = LcdScreenBlockEntity.clampSceneText(loopTexts1 != null && i < loopTexts1.length ? loopTexts1[i] : "");
+            this.loopTexts2[i] = LcdScreenBlockEntity.clampSceneText(loopTexts2 != null && i < loopTexts2.length ? loopTexts2[i] : "");
+            this.loopModes1[i] = (loopModes1 != null && i < loopModes1.length) ? LcdTextEffects.override(loopModes1[i]) : -1;
+            this.loopModes2[i] = (loopModes2 != null && i < loopModes2.length) ? LcdTextEffects.override(loopModes2[i]) : -1;
+            this.loopAligns[i] = (loopAligns != null && i < loopAligns.length && loopAligns[i] >= 0 && loopAligns[i] <= 2) ? loopAligns[i] : -1;
         }
         this.updateAccess = updateAccess;
         this.locked = locked;
@@ -138,16 +155,47 @@ public class UpdateLcdScreenC2SPacket {
             for (String p : allowedPlayers) {
                 if (p == null) continue;
                 String trimmed = p.trim();
-                if (!trimmed.isEmpty() && trimmed.length() <= 32 && this.allowedPlayers.size() < LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS) {
-                    this.allowedPlayers.add(trimmed);
+                if (!trimmed.isEmpty() && trimmed.length() <= 36) {
+                    boolean dup = false;
+                    for (String ex : this.allowedPlayers) {
+                        if (ex.equalsIgnoreCase(trimmed)) {
+                            dup = true;
+                            break;
+                        }
+                    }
+                    if (!dup) {
+                        this.allowedPlayers.add(trimmed);
+                        if (this.allowedPlayers.size() >= LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS) {
+                            break;
+                        }
+                    }
                 }
             }
         }
     }
 
+    public UpdateLcdScreenC2SPacket(BlockPos pos, String text, int mode, int mode2, int align, int speed, int fontSize,
+                                    int color, boolean rainbow, boolean glow,
+                                    int theme, int widgetTL, int widgetTR, int widgetBL, int widgetBR,
+                                    int fontStyle, int visualAnim, int storageMonitorMode, int storageStyle,
+                                    int storageFilterMode, int storageFlowMode, List<ItemStack> watchlistItems,
+                                    boolean loopEnabled, boolean loopShuffle, int loopTransition,
+                                    int[] loopAnims, int[] loopDurations, int[] loopColors,
+                                    String[] loopTexts1, String[] loopTexts2, int[] loopModes1, int[] loopModes2, int[] loopAligns) {
+        this(pos, text, mode, mode2, align, speed, fontSize, color, rainbow, glow, theme, widgetTL, widgetTR, widgetBL, widgetBR,
+                fontStyle, visualAnim, storageMonitorMode, storageStyle, storageFilterMode, storageFlowMode, watchlistItems,
+                loopEnabled, loopShuffle, loopTransition, loopAnims, loopDurations, loopColors,
+                loopTexts1, loopTexts2, loopModes1, loopModes2, loopAligns, false, false, List.of());
+    }
+
     public UpdateLcdScreenC2SPacket(FriendlyByteBuf buf) {
         this.pos = buf.readBlockPos();
-        this.text = buf.readUtf();
+        this.text = String.join("\n", LcdDocument.split(buf.readUtf()));
+        int styleCount = buf.readVarInt();
+        if (styleCount < 0 || styleCount > LcdDocument.MAX_LINES) throw new io.netty.handler.codec.DecoderException("Invalid LCD line count");
+        int[] styles = new int[styleCount];
+        for (int i = 0; i < styleCount; i++) styles[i] = buf.readVarInt();
+        documentStyles = LcdDocument.sanitizeStyles(styles);
         this.mode = buf.readInt();
         this.mode2 = buf.readInt();
         this.align = buf.readInt();
@@ -188,31 +236,37 @@ public class UpdateLcdScreenC2SPacket {
         this.loopModes2 = new int[stepCount];
         this.loopAligns = new int[stepCount];
         for (int i = 0; i < stepCount; i++) {
-            this.loopAnims[i] = buf.readVarInt();
-            this.loopDurations[i] = buf.readVarInt();
+            this.loopAnims[i] = LcdScreenBlockEntity.normalizeLoopAnimation(buf.readVarInt());
+            this.loopDurations[i] = Math.max(1, Math.min(999, buf.readVarInt()));
             this.loopColors[i] = buf.readInt();
-            if (this.loopAnims[i] == 0) {
-                this.loopTexts1[i] = buf.readUtf();
-                this.loopTexts2[i] = buf.readUtf();
-                this.loopModes1[i] = buf.readByte();
-                this.loopModes2[i] = buf.readByte();
-                this.loopAligns[i] = buf.readByte();
-            } else {
-                this.loopTexts1[i] = "";
-                this.loopTexts2[i] = "";
-                this.loopModes1[i] = -1;
-                this.loopModes2[i] = -1;
-                this.loopAligns[i] = -1;
+            this.loopTexts1[i] = buf.readUtf(128);
+            this.loopTexts2[i] = buf.readUtf(128);
+            this.loopModes1[i] = LcdTextEffects.override(buf.readVarInt());
+            this.loopModes2[i] = LcdTextEffects.override(buf.readVarInt());
+            this.loopAligns[i] = buf.readByte();
+        }
+        this.pixelArtOutput = buf.readBoolean();
+        var art = buf.readNbt();
+        this.pixelArt = art == null ? null : LcdPixelArt.load(art);
+        CompoundTag encodedLoop = buf.readNbt();
+        if (encodedLoop != null) {
+            ListTag list = encodedLoop.getList("Steps", Tag.TAG_COMPOUND);
+            var content = new ArrayList<LcdLoopContent>();
+            for (int i = 0; i < Math.min(list.size(), stepCount); i++) {
+                int type = loopAnims[i];
+                content.add(LcdLoopContent.load(list.getCompound(i)).forStep(type == 0,
+                        type == LcdScreenBlockEntity.LOOP_PIXEL_ART));
             }
+            loopContent = List.copyOf(content);
         }
         this.updateAccess = buf.readBoolean();
         this.locked = buf.readBoolean();
-        int allowedCount = Math.max(0, Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, buf.readVarInt()));
-        this.allowedPlayers = new ArrayList<>(allowedCount);
-        for (int i = 0; i < allowedCount; i++) {
-            String entry = buf.readUtf(32).trim();
-            if (!entry.isEmpty()) {
-                this.allowedPlayers.add(entry);
+        int allowCount = Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, Math.max(0, buf.readVarInt()));
+        this.allowedPlayers = new ArrayList<>(allowCount);
+        for (int i = 0; i < allowCount; i++) {
+            String p = buf.readUtf(36).trim();
+            if (!p.isEmpty()) {
+                this.allowedPlayers.add(p);
             }
         }
     }
@@ -220,6 +274,8 @@ public class UpdateLcdScreenC2SPacket {
     public void toBytes(FriendlyByteBuf buf) {
         buf.writeBlockPos(this.pos);
         buf.writeUtf(this.text);
+        buf.writeVarInt(documentStyles.length);
+        for (int style : documentStyles) buf.writeVarInt(style);
         buf.writeInt(this.mode);
         buf.writeInt(this.mode2);
         buf.writeInt(this.align);
@@ -253,31 +309,69 @@ public class UpdateLcdScreenC2SPacket {
             buf.writeVarInt(this.loopAnims[i]);
             buf.writeVarInt(i < this.loopDurations.length ? this.loopDurations[i] : 6);
             buf.writeInt(i < this.loopColors.length ? this.loopColors[i] : -1);
-            if (this.loopAnims[i] == 0) {
-                buf.writeUtf((this.loopTexts1 != null && i < this.loopTexts1.length && this.loopTexts1[i] != null) ? this.loopTexts1[i] : "");
-                buf.writeUtf((this.loopTexts2 != null && i < this.loopTexts2.length && this.loopTexts2[i] != null) ? this.loopTexts2[i] : "");
-                buf.writeByte((this.loopModes1 != null && i < this.loopModes1.length) ? this.loopModes1[i] : -1);
-                buf.writeByte((this.loopModes2 != null && i < this.loopModes2.length) ? this.loopModes2[i] : -1);
-                buf.writeByte((this.loopAligns != null && i < this.loopAligns.length) ? this.loopAligns[i] : -1);
-            }
+            buf.writeUtf(this.loopTexts1[i], 128);
+            buf.writeUtf(this.loopTexts2[i], 128);
+            buf.writeVarInt(this.loopModes1[i]);
+            buf.writeVarInt(this.loopModes2[i]);
+            buf.writeByte(this.loopAligns[i]);
         }
+        buf.writeBoolean(this.pixelArtOutput);
+        buf.writeNbt(this.pixelArt == null ? null : this.pixelArt.save());
+        CompoundTag encodedLoop = null;
+        if (!loopContent.isEmpty()) {
+            encodedLoop = new CompoundTag();
+            ListTag list = new ListTag();
+            for (int i = 0; i < Math.min(loopContent.size(), stepCount); i++) list.add(loopContent.get(i).save());
+            encodedLoop.put("Steps", list);
+        }
+        buf.writeNbt(encodedLoop);
         buf.writeBoolean(this.updateAccess);
         buf.writeBoolean(this.locked);
-        int allowedCount = this.allowedPlayers != null ? Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, this.allowedPlayers.size()) : 0;
-        buf.writeVarInt(allowedCount);
-        for (int i = 0; i < allowedCount; i++) {
-            buf.writeUtf(this.allowedPlayers.get(i), 32);
+        int allowCount = Math.min(LcdScreenBlockEntity.MAX_ALLOWED_PLAYERS, this.allowedPlayers.size());
+        buf.writeVarInt(allowCount);
+        for (int i = 0; i < allowCount; i++) {
+            buf.writeUtf(this.allowedPlayers.get(i), 36);
         }
     }
 
     public void handle(NetworkManager.PacketContext context) {
         ServerPlayer player = (ServerPlayer) context.getPlayer();
         if (player == null) return;
-        Level level = player.getLevel();
+        Level level = player.level;
         if (!level.isLoaded(this.pos)) return;
+        if (player.distanceToSqr(this.pos.getX() + 0.5, this.pos.getY() + 0.5, this.pos.getZ() + 0.5) > 64.0 * 64.0) {
+            return;
+        }
 
         BlockState masterState = level.getBlockState(this.pos);
         if (!(masterState.getBlock() instanceof LcdScreenBlock)) return;
+
+        BlockPos trueMaster = LcdScreenBlock.getMasterPos(level, this.pos, masterState);
+        if (!(level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity masterBe)) return;
+        if (!masterBe.canInteract(player)) {
+            player.displayClientMessage(masterBe.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
+            level.playSound(null, this.pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
+            return;
+        }
+
+        LcdPixelArt savedArt = this.pixelArt == null ? masterBe.getPixelArt() : this.pixelArt;
+        if (!LcdLoopContent.fits(savedArt, loopContent)) {
+            player.displayClientMessage(Component.translatable("gui.signbuilder.lcd.simple_loop.too_large"), true);
+            return;
+        }
+
+        UUID finalOwnerUuid = masterBe.getOwnerUuid();
+        String finalOwnerName = masterBe.getOwnerName();
+        boolean finalLocked = masterBe.isLocked();
+        List<String> finalAllowed = masterBe.getAllowedPlayers();
+        if (this.updateAccess && masterBe.canManageAccess(player)) {
+            if (finalOwnerUuid == null && (this.locked || !this.allowedPlayers.isEmpty())) {
+                finalOwnerUuid = player.getUUID();
+                finalOwnerName = player.getGameProfile() != null ? player.getGameProfile().getName() : "";
+            }
+            finalLocked = this.locked;
+            finalAllowed = this.allowedPlayers;
+        }
 
         net.minecraft.core.Direction facing = masterState.getValue(LcdScreenBlock.FACING);
         net.minecraft.world.level.block.state.properties.AttachFace face = masterState.getValue(LcdScreenBlock.FACE);
@@ -290,34 +384,13 @@ public class UpdateLcdScreenC2SPacket {
 
         java.util.Set<BlockPos> visited = new java.util.HashSet<>();
         java.util.Queue<BlockPos> queue = new java.util.ArrayDeque<>();
-        BlockPos trueMaster = LcdScreenBlock.getMasterPos(level, this.pos, masterState);
-        if (level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity checkMaster) {
-            if (!checkMaster.canInteract(player)) {
-                player.displayClientMessage(checkMaster.getLockedDeniedMessage().copy().withStyle(ChatFormatting.RED), true);
-                level.playSound(null, this.pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.7f, 1.0f);
-                return;
-            }
-        }
-
-        boolean applyAccess = false;
-        if (this.updateAccess && level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity checkMaster) {
-            applyAccess = checkMaster.canManageAccess(player);
-        }
-
         queue.add(trueMaster);
         visited.add(trueMaster);
 
         while (!queue.isEmpty() && visited.size() <= 128) {
             BlockPos cur = queue.poll();
             if (level.getBlockEntity(cur) instanceof LcdScreenBlockEntity lcdBe) {
-                if (applyAccess) {
-                    if (lcdBe.getOwnerUuid() == null) {
-                        String playerName = player.getGameProfile() != null ? player.getGameProfile().getName() : player.getName().getString();
-                        lcdBe.setOwner(player.getUUID(), playerName);
-                    }
-                    lcdBe.setLocked(this.locked);
-                    lcdBe.setAllowedPlayers(this.allowedPlayers);
-                }
+                lcdBe.setDocumentStyles(this.documentStyles);
                 lcdBe.setText(this.text);
                 lcdBe.setMode(this.mode);
                 lcdBe.setMode2(this.mode2);
@@ -341,6 +414,15 @@ public class UpdateLcdScreenC2SPacket {
                 lcdBe.setWatchlistItems(this.watchlistItems);
                 lcdBe.setLoopConfig(this.loopEnabled, this.loopShuffle, this.loopTransition, this.loopAnims, this.loopDurations, this.loopColors,
                         this.loopTexts1, this.loopTexts2, this.loopModes1, this.loopModes2, this.loopAligns);
+                if (cur.equals(trueMaster)) {
+                    lcdBe.setPixelArt(savedArt, this.pixelArtOutput);
+                    lcdBe.setLoopContent(loopContent);
+                } else {
+                    lcdBe.setLoopContent(List.of());
+                }
+                lcdBe.setOwner(finalOwnerUuid, finalOwnerName);
+                lcdBe.setLocked(finalLocked);
+                lcdBe.setAllowedPlayers(finalAllowed);
 
                 BlockState st = level.getBlockState(cur);
                 if (st.hasProperty(LcdScreenBlock.LIT) && st.getValue(LcdScreenBlock.LIT) != this.glow) {
@@ -361,8 +443,6 @@ public class UpdateLcdScreenC2SPacket {
             }
         }
 
-        if (level.getBlockEntity(trueMaster) instanceof LcdScreenBlockEntity masterBe) {
-            masterBe.refreshStorageStats(level);
-        }
+        masterBe.refreshStorageStats(level);
     }
 }

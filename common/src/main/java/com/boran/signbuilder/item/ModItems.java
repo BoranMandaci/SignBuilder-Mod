@@ -15,6 +15,9 @@ public class ModItems {
     public static final RegistrySupplier<Item> SIGN_BLUEPRINT = ITEMS.register("sign_blueprint",
             () -> new SignBlueprintItem(new Item.Properties().tab(ModCreativeModeTabs.LETTERS_TAB).stacksTo(1)));
 
+    public static final RegistrySupplier<Item> LETTER_CASE = ITEMS.register("letter_case",
+            () -> new LetterCaseItem(new Item.Properties().stacksTo(1)));
+
     public static final RegistrySupplier<Item> WRENCH = ITEMS.register("wrench",
             () -> new WrenchItem(new Item.Properties().tab(ModCreativeModeTabs.LETTERS_TAB).defaultDurability(256)));
 

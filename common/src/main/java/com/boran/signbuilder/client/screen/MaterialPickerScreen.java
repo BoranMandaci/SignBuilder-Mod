@@ -2,18 +2,22 @@ package com.boran.signbuilder.client.screen;
 
 import net.minecraft.client.Minecraft;
 import com.boran.signbuilder.client.gui.GuiGraphics;
-import com.boran.signbuilder.client.gui.components.Tooltip;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractWidget;
+import com.boran.signbuilder.client.gui.GuiEditBox;
+import com.boran.signbuilder.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
-public class MaterialPickerScreen extends Screen {
+import java.util.ArrayList;
+import java.util.List;
+
+public class MaterialPickerScreen extends com.boran.signbuilder.client.gui.GuiScreen {
     private final Screen parentScreen;
     private int startX, startY;
     private int gridWidth, gridHeight;
@@ -21,27 +25,15 @@ public class MaterialPickerScreen extends Screen {
     private int spacing = 12;
 
     private int currentPage = 0;
-    private final int itemsPerPage = 20;
+    private static final int COLUMNS = 5;
+    private static final int ROWS = 4;
+    private static final int PAGE_SIZE = COLUMNS * ROWS;
+    private final List<AbstractWidget> pageWidgets = new ArrayList<>();
+    private List<String> matchingMaterials = List.of();
+    private GuiEditBox searchBox;
+    private String query = "";
 
-    private static final String[] ALL_MATERIALS = {
-            "minecraft:white_concrete",
-            "minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks",
-            "minecraft:jungle_planks", "minecraft:acacia_planks", "minecraft:dark_oak_planks",
-            "minecraft:mangrove_planks",
-            "minecraft:crimson_planks", "minecraft:warped_planks",
-            "minecraft:bricks", "minecraft:stone_bricks", "minecraft:mossy_stone_bricks",
-            "minecraft:deepslate_bricks", "minecraft:mud_bricks", "minecraft:nether_bricks",
-            "minecraft:red_nether_bricks", "minecraft:end_stone_bricks",
-            "minecraft:purpur_block", "minecraft:prismarine_bricks", "minecraft:stone",
-            "minecraft:smooth_stone", "minecraft:smooth_sandstone", "minecraft:smooth_red_sandstone",
-            "minecraft:polished_andesite", "minecraft:polished_diorite", "minecraft:polished_granite",
-            "minecraft:quartz_block", "minecraft:coal_block", "minecraft:amethyst_block",
-            "minecraft:copper_block", "minecraft:redstone_block", "minecraft:lapis_block",
-            "minecraft:iron_block", "minecraft:gold_block", "minecraft:diamond_block",
-            "minecraft:emerald_block", "minecraft:netherite_block"
-    };
-
-    private static final String[] ALL_KEYS = {
+    private static final String[] MATERIALS = {
             "white_concrete",
             "oak_planks", "spruce_planks", "birch_planks",
             "jungle_planks", "acacia_planks", "dark_oak_planks",
@@ -64,157 +56,124 @@ public class MaterialPickerScreen extends Screen {
         this.parentScreen = parentScreen;
     }
 
-    private ItemStack[] createItemStacks() {
-        return new ItemStack[]{
-                new ItemStack(Blocks.WHITE_CONCRETE),
-                new ItemStack(Blocks.OAK_PLANKS), new ItemStack(Blocks.SPRUCE_PLANKS), new ItemStack(Blocks.BIRCH_PLANKS),
-                new ItemStack(Blocks.JUNGLE_PLANKS), new ItemStack(Blocks.ACACIA_PLANKS), new ItemStack(Blocks.DARK_OAK_PLANKS),
-                new ItemStack(Blocks.MANGROVE_PLANKS),
-                new ItemStack(Blocks.CRIMSON_PLANKS), new ItemStack(Blocks.WARPED_PLANKS),
-                new ItemStack(Blocks.BRICKS), new ItemStack(Blocks.STONE_BRICKS), new ItemStack(Blocks.MOSSY_STONE_BRICKS),
-                new ItemStack(Blocks.DEEPSLATE_BRICKS), new ItemStack(Blocks.MUD_BRICKS), new ItemStack(Blocks.NETHER_BRICKS),
-                new ItemStack(Blocks.RED_NETHER_BRICKS), new ItemStack(Blocks.END_STONE_BRICKS),
-                new ItemStack(Blocks.PURPUR_BLOCK), new ItemStack(Blocks.PRISMARINE_BRICKS), new ItemStack(Blocks.STONE),
-                new ItemStack(Blocks.SMOOTH_STONE), new ItemStack(Blocks.SMOOTH_SANDSTONE), new ItemStack(Blocks.SMOOTH_RED_SANDSTONE),
-                new ItemStack(Blocks.POLISHED_ANDESITE), new ItemStack(Blocks.POLISHED_DIORITE), new ItemStack(Blocks.POLISHED_GRANITE),
-                new ItemStack(Blocks.QUARTZ_BLOCK), new ItemStack(Blocks.COAL_BLOCK), new ItemStack(Blocks.AMETHYST_BLOCK),
-                new ItemStack(Blocks.COPPER_BLOCK), new ItemStack(Blocks.REDSTONE_BLOCK), new ItemStack(Blocks.LAPIS_BLOCK),
-                new ItemStack(Blocks.IRON_BLOCK), new ItemStack(Blocks.GOLD_BLOCK), new ItemStack(Blocks.DIAMOND_BLOCK),
-                new ItemStack(Blocks.EMERALD_BLOCK), new ItemStack(Blocks.NETHERITE_BLOCK)
-        };
-    }
-
     @Override
     protected void init() {
-        super.init();
-        this.clearWidgets();
-
-        ItemStack[] icons = createItemStacks();
-
-        int cols = 5;
-        int rows = 4;
-
-        int maxAvailableHeight = Math.max(48, this.height - 96);
-        int maxAvailableWidth = Math.max(48, this.width - 32);
-
-        buttonSize = 36;
-        spacing = 12;
-
-        while (buttonSize > 10) {
-            gridWidth = (buttonSize * cols) + (spacing * (cols - 1));
-            gridHeight = (buttonSize * rows) + (spacing * (rows - 1));
-
-            if (gridWidth <= maxAvailableWidth && gridHeight <= maxAvailableHeight) break;
-
-            buttonSize -= 2;
-            spacing = Math.max(2, buttonSize / 4);
+        pageWidgets.clear();
+        buttonSize = 30;
+        spacing = 5;
+        updateGridSize();
+        while (buttonSize > 12 && (gridWidth > width - 28 || gridHeight > height - 96)) {
+            buttonSize--;
+            spacing = Math.max(2, buttonSize / 6);
+            updateGridSize();
         }
 
-        gridWidth = (buttonSize * cols) + (spacing * (cols - 1));
-        gridHeight = (buttonSize * rows) + (spacing * (rows - 1));
+        startX = (width - gridWidth) / 2;
+        startY = (height - gridHeight + 16) / 2;
+        searchBox = new GuiEditBox(font, startX + 5, startY - 22, gridWidth - 10, 12,
+                Component.translatable("itemGroup.search"));
+        searchBox.setBordered(false);
+        searchBox.setHint(Component.translatable("itemGroup.search"));
+        searchBox.setMaxLength(48);
+        searchBox.setValue(query);
+        searchBox.setResponder(value -> {
+            query = value;
+            currentPage = 0;
+            rebuildGrid();
+        });
+        addRenderableWidget(searchBox);
+        rebuildGrid();
+    }
 
-        startX = (this.width - gridWidth) / 2;
-        startY = Math.max(14, (this.height - (gridHeight + 62)) / 2);
+    private void updateGridSize() {
+        gridWidth = buttonSize * COLUMNS + spacing * (COLUMNS - 1);
+        gridHeight = buttonSize * ROWS + spacing * (ROWS - 1);
+    }
 
-        int startIndex = currentPage * itemsPerPage;
-        int endIndex = Math.min(startIndex + itemsPerPage, ALL_MATERIALS.length);
-
-        for (int i = startIndex; i < endIndex; i++) {
-            int slot = i - startIndex;
-            int row = slot / cols;
-            int col = slot % cols;
-            int x = startX + (col * (buttonSize + spacing));
-            int y = startY + (row * (buttonSize + spacing));
-
-            this.addRenderableWidget(new VisualMaterialButton(x, y, buttonSize, buttonSize, ALL_MATERIALS[i], ALL_KEYS[i], icons[i]));
+    private void rebuildGrid() {
+        pageWidgets.forEach(this::removeWidget);
+        pageWidgets.clear();
+        String search = SignBuilderUi.normalizeSearch(query);
+        matchingMaterials = new ArrayList<>();
+        for (String key : MATERIALS) {
+            if (SignBuilderUi.matchesSearch(search, key, Component.translatable("material.signbuilder." + key))) {
+                matchingMaterials.add(key);
+            }
         }
 
-        int navY = startY + gridHeight + 6;
-        int maxPages = (int) Math.ceil((double) ALL_MATERIALS.length / itemsPerPage);
+        currentPage = Math.min(currentPage, pageCount() - 1);
+        int start = currentPage * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, matchingMaterials.size());
+        for (int i = start; i < end; i++) {
+            int slot = i - start;
+            int x = startX + slot % COLUMNS * (buttonSize + spacing);
+            int y = startY + slot / COLUMNS * (buttonSize + spacing);
+            String key = matchingMaterials.get(i);
+            String materialId = "minecraft:" + key;
+            ItemStack icon = new ItemStack(Registry.ITEM.get(new ResourceLocation(key)));
+            addPageWidget(new VisualMaterialButton(x, y, buttonSize, buttonSize, materialId, key, icon));
+        }
 
-        this.addRenderableWidget(new Button(startX, navY, 24, 18, Component.literal("<"), btn -> {
-            if (currentPage > 0) {
-                currentPage--;
-                this.init();
-            }
-        }));
+        int footerY = startY + gridHeight + 8;
+        int navWidth = 22;
+        int gap = 4;
+        var previous = new SignBuilderUi.ActionButton(startX, footerY, navWidth, 18, Component.literal("<"), false, () -> {
+            currentPage--;
+            rebuildGrid();
+        });
+        previous.active = currentPage > 0;
+        addPageWidget(previous);
 
-        this.addRenderableWidget(new Button(startX + gridWidth - 24, navY, 24, 18, Component.literal(">"), btn -> {
-            if (currentPage < maxPages - 1) {
-                currentPage++;
-                this.init();
-            }
-        }));
+        var next = new SignBuilderUi.ActionButton(startX + navWidth + gap, footerY, navWidth, 18, Component.literal(">"), false, () -> {
+            currentPage++;
+            rebuildGrid();
+        });
+        next.active = currentPage + 1 < pageCount();
+        addPageWidget(next);
 
-        int backBtnY = navY + 22;
-        this.addRenderableWidget(new FlatBackButton(startX, backBtnY, gridWidth, 18, this.parentScreen));
+        int backWidth = gridWidth / 3;
+        addPageWidget(new SignBuilderUi.ActionButton(startX + gridWidth - backWidth, footerY, backWidth, 18,
+                Component.translatable("gui.signbuilder.back"), false, this::onClose));
+    }
+
+    private void addPageWidget(AbstractWidget widget) {
+        pageWidgets.add(addRenderableWidget(widget));
+    }
+
+    private int pageCount() {
+        return Math.max(1, (matchingMaterials.size() + PAGE_SIZE - 1) / PAGE_SIZE);
     }
 
     @Override
-    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-        render(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        GuiGraphics.flushTooltip();
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parentScreen);
     }
 
+    @Override
+    public void renderBackground(GuiGraphics graphics) {
+    }
+
+    @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics.pose());
-
-        int pad = 10;
-        int panelLeft = startX - pad;
-        int panelTop = startY - pad;
-        int panelRight = startX + gridWidth + pad;
-        int panelBottom = startY + gridHeight + 52 + pad;
-
-        SignBuilderUi.drawPanel(graphics, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop);
-
-        int titleY = Math.max(5, panelTop - 12);
-        graphics.fillGradient(panelLeft + 28, titleY - 4, panelRight - 28, titleY + 14, 0xEE343F4E, 0xEE252D38);
-        graphics.fill(panelLeft + 28, titleY - 4, panelLeft + 30, titleY + 14, SignBuilderUi.ACCENT);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, titleY + 1, SignBuilderUi.TEXT);
-
-        int maxPages = (int) Math.ceil((double) ALL_MATERIALS.length / itemsPerPage);
-        int navY = startY + gridHeight + 11;
-        graphics.drawCenteredString(this.font, (currentPage + 1) + " / " + maxPages, this.width / 2, navY, SignBuilderUi.MUTED);
-
-        super.render(graphics.pose(), mouseX, mouseY, partialTick);
+        super.renderBackground(graphics);
+        int panelX = startX - 10;
+        int panelY = startY - 52;
+        int panelWidth = gridWidth + 20;
+        SignBuilderUi.drawPanel(graphics, panelX, panelY, panelWidth, gridHeight + 88);
+        SignBuilderUi.drawHeader(graphics, font, panelX + 1, panelY + 1, panelWidth - 2, title, null);
+        SignBuilderUi.drawInset(graphics, startX, startY - 25, gridWidth, 18, searchBox.isFocused());
+        if (matchingMaterials.isEmpty()) {
+            SignBuilderUi.drawControlLabel(graphics, font, Component.translatable("gui.signbuilder.search.empty"),
+                    startX, startY, gridWidth, gridHeight, SignBuilderUi.MUTED);
+        }
+        SignBuilderUi.drawControlLabel(graphics, font, Component.literal((currentPage + 1) + " / " + pageCount()),
+                startX + 48, startY + gridHeight + 8, gridWidth - gridWidth / 3 - 48, 18, SignBuilderUi.MUTED);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private static class FlatBackButton extends AbstractButton {
-        private final Screen parent;
-
-        public FlatBackButton(int x, int y, int width, int height, Screen parent) {
-            super(x, y, width, height, Component.translatable("gui.signbuilder.back"));
-            this.parent = parent;
-        }
-
-        @Override
-        public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-            renderWidget(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        }
-
-        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fillGradient(this.x, this.y, this.x + this.width, this.y + this.height,
-                    this.isHoveredOrFocused() ? 0xFF465260 : 0xFF303844, 0xFF1C222A);
-            int outlineColor = this.isHoveredOrFocused() ? SignBuilderUi.ACCENT : 0xFF657181;
-            graphics.renderOutline(this.x - 1, this.y - 1, this.width + 2, this.height + 2, outlineColor);
-            graphics.drawCenteredString(Minecraft.getInstance().font, this.getMessage(), this.x + this.width / 2, this.y + (this.height - 8) / 2, 0xFFFFFF);
-        }
-
-        @Override
-        public void onPress() {
-            Minecraft.getInstance().setScreen(parent);
-        }
-
-        @Override
-        public void updateNarration(NarrationElementOutput output) {
-            this.defaultButtonNarrationText(output);
-        }
-    }
-
-    private static class VisualMaterialButton extends AbstractButton {
+    private static class VisualMaterialButton extends com.boran.signbuilder.client.gui.GuiButton {
         private final String materialId;
         private final ItemStack iconStack;
-        private Tooltip tooltip;
 
         public VisualMaterialButton(int x, int y, int width, int height, String materialId, String translationKey, ItemStack iconStack) {
             super(x, y, width, height, Component.translatable("material.signbuilder." + translationKey));
@@ -223,29 +182,18 @@ public class MaterialPickerScreen extends Screen {
             this.setTooltip(Tooltip.create(this.getMessage().copy().withStyle(net.minecraft.ChatFormatting.GOLD)));
         }
 
-        public void setTooltip(Tooltip tooltip) {
-            this.tooltip = tooltip;
-        }
-
         @Override
-        public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-            renderWidget(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        }
-
         public void renderWidget(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fillGradient(this.x, this.y, this.x + this.width, this.y + this.height,
-                    this.isHoveredOrFocused() ? 0xFF465260 : 0xFF303844, 0xFF1C222A);
-            int borderColor = this.isHoveredOrFocused() ? SignBuilderUi.ACCENT : 0xFF657181;
-            graphics.renderOutline(this.x - 1, this.y - 1, this.width + 2, this.height + 2, borderColor);
-
-            int iconX = this.x + (this.width - 16) / 2;
-            int iconY = this.y + (this.height - 16) / 2;
-
-            graphics.renderItem(this.iconStack, iconX, iconY);
-
-            if (this.isHoveredOrFocused() && this.tooltip != null) {
-                graphics.renderTooltip(Minecraft.getInstance().font, this.tooltip.getMessage(), mouseX, mouseY);
-            }
+            SignBuilderUi.drawControl(graphics, getX(), getY(), width, height,
+                    SignBuilderUi.ACCENT, false, isHoveredOrFocused(), true);
+            int iconX = getX() + width / 2;
+            int iconY = getY() + height / 2;
+            float scale = Math.min(1.0F, (width - 4) / 16.0F);
+            graphics.pose().pushPose();
+            graphics.pose().translate(iconX, iconY, 0);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.renderItem(this.iconStack, -8, -8);
+            graphics.pose().popPose();
         }
 
         @Override
@@ -256,7 +204,7 @@ public class MaterialPickerScreen extends Screen {
         }
 
         @Override
-        public void updateNarration(@NotNull NarrationElementOutput output) {
+        protected void updateWidgetNarration(@NotNull NarrationElementOutput output) {
             this.defaultButtonNarrationText(output);
         }
     }

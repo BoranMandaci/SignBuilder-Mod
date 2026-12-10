@@ -64,6 +64,7 @@ public class SignBuilderForge {
             modEventBus.addListener(this::onClientSetup);
 
             modEventBus.addListener(this::registerRenderers);
+            modEventBus.addListener(this::registerSignSprites);
 
             modEventBus.addListener(this::onModifyBakingResult);
 
@@ -76,6 +77,12 @@ public class SignBuilderForge {
 
 
 
+    private void registerSignSprites(net.minecraftforge.client.event.TextureStitchEvent.Pre event) {
+        if (event.getAtlas().location().equals(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)) {
+            com.boran.signbuilder.client.render.ArchitecturalSignRenderer.registerSprites(event::addSprite);
+        }
+    }
+
     private void onClientSetup(FMLClientSetupEvent event) {
 
         event.enqueueWork(ModColorHandlers::register);
@@ -85,7 +92,10 @@ public class SignBuilderForge {
 
 
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-
+        event.registerBlockEntityRenderer(ModBlockEntities.FLOOR_GUIDE.get(), com.boran.signbuilder.client.render.FloorGuideRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.STOREFRONT_SIGN.get(), com.boran.signbuilder.client.render.StorefrontSignRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.FACILITY_DIRECTORY.get(), com.boran.signbuilder.client.render.FacilityDirectoryRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.WAYFINDING_MAP.get(), com.boran.signbuilder.client.render.FloorPlanRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LETTER_BLOCK_ENTITY.get(), LetterBlockEntityRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.GRID_SIGN_BLOCK_ENTITY.get(), GridSignBlockEntityRenderer::new);
@@ -105,7 +115,11 @@ public class SignBuilderForge {
 
 
     private void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            com.boran.signbuilder.client.render.ArchitecturalSignRenderer.renderWorld(level, event.getPoseStack(), event.getCamera(), event.getFrustum());
+            com.boran.signbuilder.client.render.CoveredFloorGuideRenderer.render(level, event.getPoseStack(), event.getCamera(), event.getFrustum());
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             BlueprintPreviewRenderer.render(event.getPoseStack());
             GridPreviewRenderer.render(event.getPoseStack());
             StorageHighlightRenderer.render(event.getPoseStack());

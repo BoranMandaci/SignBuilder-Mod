@@ -31,6 +31,7 @@ public class GridRaytrace {
         
         if (!isBackplate && !isGridSign) {
             if (face == Direction.UP || face == Direction.DOWN) return null;
+            if (!com.boran.signbuilder.block.GlassSignMount.acceptsFace(state, face)) return null;
         }
 
         Direction facing = face;
@@ -98,6 +99,10 @@ public class GridRaytrace {
             }
         }
 
+        if (isGridSign && isBack
+                && net.minecraft.client.Minecraft.getInstance().level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity grid
+                && !grid.hasBackplate()
+                && com.boran.signbuilder.block.GlassSignMount.isMounted(net.minecraft.client.Minecraft.getInstance().level, pos, state)) return null;
         int rotationDegrees = com.boran.signbuilder.block.SignRotation.deltaDegrees(rotation, facing);
 
         if (rotationDegrees != 0 && aFace != net.minecraft.world.level.block.state.properties.AttachFace.WALL && player != null) {
@@ -303,6 +308,8 @@ public class GridRaytrace {
         if (v < 0.0) v = 0.0;
         if (v >= 1.0) v = 0.9999;
 
+        if (isBack && mc.level.getBlockEntity(pos) instanceof com.boran.signbuilder.block.entity.GridSignBlockEntity grid
+                && !grid.hasBackplate() && com.boran.signbuilder.block.GlassSignMount.isMounted(mc.level, pos, state)) return null;
         return new GridRay(pos, face, u, v, isBack);
     }
 }

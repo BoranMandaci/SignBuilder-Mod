@@ -1,5 +1,6 @@
 package com.boran.signbuilder.network;
 
+import com.boran.signbuilder.block.entity.LetterBlockEntity;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -14,6 +15,7 @@ public class WrenchModeC2SPacket {
     private final boolean detectsMonsters;
     private final boolean detectsAnimals;
     private final int buttonMode;
+    private final int buttonPulseTicks;
     private final boolean syncWord;
     private final int activeTab;
     private final String pinCode;
@@ -29,7 +31,8 @@ public class WrenchModeC2SPacket {
     private final boolean customLightLowPower;
     private final boolean customLightLookOnly;
 
-    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
+    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly, int buttonPulseTicks) {
+        this.buttonPulseTicks = net.minecraft.util.Mth.clamp(buttonPulseTicks, 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS);
         this.mode = mode;
         this.detectsMonsters = detectsMonsters;
         this.detectsAnimals = detectsAnimals;
@@ -48,6 +51,10 @@ public class WrenchModeC2SPacket {
         this.customLightPlayers = customLightPlayers;
         this.customLightLowPower = customLightLowPower;
         this.customLightLookOnly = customLightLookOnly;
+    }
+
+    public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, int customLightCloseDelayTicks, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
+        this(mode, detectsMonsters, detectsAnimals, buttonMode, syncWord, activeTab, pinCode, startPinRecording, customLightOnTicks, customLightOffTicks, customLightType, customLightRange, customLightOffRange, customLightCloseDelayTicks, customLightNightOnly, customLightPlayers, customLightLowPower, customLightLookOnly, 0);
     }
 
     public WrenchModeC2SPacket(int mode, boolean detectsMonsters, boolean detectsAnimals, int buttonMode, boolean syncWord, int activeTab, String pinCode, boolean startPinRecording, int customLightOnTicks, int customLightOffTicks, int customLightType, int customLightRange, int customLightOffRange, boolean customLightNightOnly, boolean customLightPlayers, boolean customLightLowPower, boolean customLightLookOnly) {
@@ -93,6 +100,7 @@ public class WrenchModeC2SPacket {
         this.customLightPlayers = buf.readBoolean();
         this.customLightLowPower = buf.readBoolean();
         this.customLightLookOnly = buf.readBoolean();
+        this.buttonPulseTicks = buf.isReadable() ? net.minecraft.util.Mth.clamp(buf.readVarInt(), 0, LetterBlockEntity.MAX_BUTTON_PULSE_TICKS) : 0;
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -114,6 +122,7 @@ public class WrenchModeC2SPacket {
         buf.writeBoolean(customLightPlayers);
         buf.writeBoolean(customLightLowPower);
         buf.writeBoolean(customLightLookOnly);
+        if (buttonPulseTicks > 0) buf.writeVarInt(buttonPulseTicks);
     }
 
     public void handle(NetworkManager.PacketContext context) {
@@ -122,23 +131,26 @@ public class WrenchModeC2SPacket {
             ItemStack stack = player.getMainHandItem();
             if (!(stack.getItem() instanceof com.boran.signbuilder.item.WrenchItem)) stack = player.getOffhandItem();
             if (stack.getItem() instanceof com.boran.signbuilder.item.WrenchItem) {
-                stack.getOrCreateTag().putInt("WrenchMode", mode);
-                stack.getOrCreateTag().putBoolean("DetectsMonsters", detectsMonsters);
-                stack.getOrCreateTag().putBoolean("DetectsAnimals", detectsAnimals);
-                stack.getOrCreateTag().putInt("ButtonMode", buttonMode);
-                stack.getOrCreateTag().putBoolean("SyncWord", syncWord);
-                stack.getOrCreateTag().putInt("ActiveTab", activeTab);
-                stack.getOrCreateTag().putString("PinCode", pinCode);
-                stack.getOrCreateTag().putInt("CustomLightOnTicks", customLightOnTicks);
-                stack.getOrCreateTag().putInt("CustomLightOffTicks", customLightOffTicks);
-                stack.getOrCreateTag().putInt("CustomLightType", customLightType);
-                stack.getOrCreateTag().putInt("CustomLightRange", customLightRange);
-                stack.getOrCreateTag().putInt("CustomLightOffRange", customLightOffRange);
-                stack.getOrCreateTag().putInt("CustomLightCloseDelayTicks", customLightCloseDelayTicks);
-                stack.getOrCreateTag().putBoolean("CustomLightNightOnly", customLightNightOnly);
-                stack.getOrCreateTag().putBoolean("CustomLightPlayers", customLightPlayers);
-                stack.getOrCreateTag().putBoolean("CustomLightLowPower", customLightLowPower);
-                stack.getOrCreateTag().putBoolean("CustomLightLookOnly", customLightLookOnly);
+                com.boran.signbuilder.util.SignItemData.update(stack, t -> {
+                    t.putInt("WrenchMode", mode);
+                    t.putBoolean("DetectsMonsters", detectsMonsters);
+                    t.putBoolean("DetectsAnimals", detectsAnimals);
+                    t.putInt("ButtonMode", buttonMode);
+                    t.putInt("ButtonPulseTicks", buttonPulseTicks);
+                    t.putBoolean("SyncWord", syncWord);
+                    t.putInt("ActiveTab", activeTab);
+                    t.putString("PinCode", pinCode);
+                    t.putInt("CustomLightOnTicks", customLightOnTicks);
+                    t.putInt("CustomLightOffTicks", customLightOffTicks);
+                    t.putInt("CustomLightType", customLightType);
+                    t.putInt("CustomLightRange", customLightRange);
+                    t.putInt("CustomLightOffRange", customLightOffRange);
+                    t.putInt("CustomLightCloseDelayTicks", customLightCloseDelayTicks);
+                    t.putBoolean("CustomLightNightOnly", customLightNightOnly);
+                    t.putBoolean("CustomLightPlayers", customLightPlayers);
+                    t.putBoolean("CustomLightLowPower", customLightLowPower);
+                    t.putBoolean("CustomLightLookOnly", customLightLookOnly);
+                });
 
                 if (startPinRecording) {
                     stack.getOrCreateTag().putBoolean("IsRecordingPin", true);

@@ -7,10 +7,9 @@ import com.boran.signbuilder.network.ModMessages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import com.boran.signbuilder.client.gui.GuiGraphics;
-import com.boran.signbuilder.client.gui.components.Tooltip;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.EditBox;
+import com.boran.signbuilder.client.gui.GuiEditBox;
+import com.boran.signbuilder.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
@@ -26,18 +25,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class BlueprintScreen extends Screen {
+public class BlueprintScreen extends com.boran.signbuilder.client.gui.GuiScreen {
     private static final int PANEL_WIDTH = 520;
-    private static final int PANEL_HEIGHT = 218;
-    private static final int SYMBOL_SIZE = 20;
+    private static final int PANEL_HEIGHT = 246;
     private static final int SYMBOL_GAP = 2;
 
-    private EditBox textField;
-    private EditBox backTextField;
+    private GuiEditBox textField;
+    private GuiEditBox backTextField;
     private BlueprintActionButton copyNormalButton;
 
-    private final String initialText;
-    private String normalFrontText = "";
+    private String normalFrontText;
     private String normalBackText = "";
     private int size = 1;
     private boolean isVertical;
@@ -46,7 +43,6 @@ public class BlueprintScreen extends Screen {
     private int panelY;
     private int panelWidth;
     private int panelHeight;
-    private int symbolSize;
     private float layoutScaleY = 1.0F;
 
     private int activeTab = 0;
@@ -56,7 +52,7 @@ public class BlueprintScreen extends Screen {
     private final String[] gridCells = new String[25];
     private final Map<Integer, String> multiGridCells = new LinkedHashMap<>();
     private int selectedGridCell = -1;
-    private EditBox gridTextField;
+    private GuiEditBox gridTextField;
     private boolean isUpdatingGridText = false;
 
     private BlueprintActionButton tabNormalButton;
@@ -73,14 +69,14 @@ public class BlueprintScreen extends Screen {
     private final List<SymbolButton> symbolButtons = new ArrayList<>();
 
     public BlueprintScreen(String initialText) {
-        super(Component.literal("Sign Blueprint"));
-        this.initialText = initialText;
+        super(Component.translatable("item.signbuilder.sign_blueprint"));
+        this.normalFrontText = initialText != null ? initialText : "";
         Arrays.fill(this.gridCells, "");
     }
 
     public BlueprintScreen(String initialText, int size, boolean isVertical, boolean withBackplate) {
-        super(Component.literal("Sign Blueprint"));
-        this.initialText = initialText;
+        super(Component.translatable("item.signbuilder.sign_blueprint"));
+        this.normalFrontText = initialText != null ? initialText : "";
         this.size = size;
         this.isVertical = isVertical;
         this.withBackplate = withBackplate;
@@ -101,7 +97,7 @@ public class BlueprintScreen extends Screen {
         this.panelX = (this.width - this.panelWidth) / 2;
         this.panelY = (this.height - this.panelHeight) / 2;
 
-        if (this.minecraft != null && this.minecraft.player != null) {
+        if (this.textField == null && this.minecraft != null && this.minecraft.player != null) {
             ItemStack stack = this.minecraft.player.getMainHandItem();
             if (!(stack.getItem() instanceof SignBlueprintItem)) {
                 stack = this.minecraft.player.getOffhandItem();
@@ -178,10 +174,6 @@ public class BlueprintScreen extends Screen {
 
         int contentWidth = Math.max(0, this.panelWidth - 28);
         int rightW = this.panelWidth - 120;
-        int maxRowSymbols = 20;
-        this.symbolSize = Math.min(scaledY(17), Math.max(8, (rightW - (maxRowSymbols - 1) * SYMBOL_GAP) / maxRowSymbols));
-        this.symbolSize = Math.min(this.symbolSize, 17);
-
         int tabW = Math.max(76, Math.min(108, contentWidth / 4));
         int tabY = this.panelY + scaledY(24);
         int tab1X = this.panelX + 14;
@@ -190,23 +182,25 @@ public class BlueprintScreen extends Screen {
         this.tabGridButton = new BlueprintActionButton(tab2X, tabY, tabW, scaledY(16), Component.translatable("gui.signbuilder.blueprint.tab_grid"), 0xFF57C8D9, this.activeTab == 1, () -> switchTab(1));
         this.addRenderableWidget(this.tabNormalButton);
         this.addRenderableWidget(this.tabGridButton);
+        this.addRenderableWidget(new BlueprintActionButton(tab2X + tabW + 4, tabY, tabW, scaledY(16),
+                Component.translatable("gui.signbuilder.blueprint.arch"), 0xFFE2B57B, false,
+                () -> this.minecraft.setScreen(new ArchBlueprintScreen(this))));
 
         int inputX = this.panelX + 14;
         int inputY = this.panelY + scaledY(58);
         int inputHeight = scaledY(18);
         int textOffsetY = Math.max(0, (inputHeight - this.font.lineHeight) / 2);
 
-        String initialNormalText = (this.normalFrontText != null && !this.normalFrontText.isEmpty()) ? this.normalFrontText : ((this.initialText != null) ? this.initialText : "");
-        this.textField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.literal("FrontWord"));
+        this.textField = new GuiEditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.side_front"));
         this.textField.setMaxLength(32);
-        this.textField.setValue(initialNormalText);
+        this.textField.setValue(this.normalFrontText);
         this.textField.setBordered(false);
         this.textField.setTextColor(SignBuilderUi.TEXT);
         this.textField.setTextColorUneditable(SignBuilderUi.MUTED);
         this.textField.setResponder(val -> this.normalFrontText = val);
         this.addRenderableWidget(this.textField);
 
-        this.backTextField = new EditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.literal("BackWord"));
+        this.backTextField = new GuiEditBox(this.font, inputX + 7, inputY + textOffsetY, Math.max(0, contentWidth - 14), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.side_back"));
         this.backTextField.setMaxLength(32);
         this.backTextField.setValue(this.normalBackText);
         this.backTextField.setBordered(false);
@@ -224,7 +218,7 @@ public class BlueprintScreen extends Screen {
         int clearBtnW = Math.max(48, this.font.width(Component.translatable("gui.signbuilder.blueprint.clear_all")) + 12);
         int gridInputW = rightW - clearBtnW - 6;
 
-        this.gridTextField = new EditBox(this.font, rightX + 6, inputY + textOffsetY, Math.max(0, gridInputW - 12), Math.max(1, inputHeight - textOffsetY), Component.literal("GridWord"));
+        this.gridTextField = new GuiEditBox(this.font, rightX + 6, inputY + textOffsetY, Math.max(0, gridInputW - 12), Math.max(1, inputHeight - textOffsetY), Component.translatable("gui.signbuilder.blueprint.grid_text"));
         this.gridTextField.setMaxLength(this.isBannerMode ? 64 : this.gridSize * this.gridSize);
         this.gridTextField.setBordered(false);
         this.gridTextField.setTextColor(SignBuilderUi.TEXT);
@@ -264,7 +258,7 @@ public class BlueprintScreen extends Screen {
                 "block.signbuilder.symbol_asterisk", "block.signbuilder.symbol_hashtag"
         };
         for (int i = 0; i < row1Insert.length; i++) {
-            SymbolButton sb = new SymbolButton(0, 0, this.symbolSize, scaledY(SYMBOL_SIZE), row1Insert[i], row1Tooltips[i]);
+            SymbolButton sb = new SymbolButton(0, 0, 1, 1, row1Insert[i], row1Tooltips[i]);
             this.symbolButtons.add(sb);
             this.addRenderableWidget(sb);
         }
@@ -281,7 +275,7 @@ public class BlueprintScreen extends Screen {
                 "block.signbuilder.symbol_at"
         };
         for (int i = 0; i < row2Insert.length; i++) {
-            SymbolButton sb = new SymbolButton(0, 0, this.symbolSize, scaledY(SYMBOL_SIZE), row2Insert[i], row2Display[i], row2Tooltips[i]);
+            SymbolButton sb = new SymbolButton(0, 0, 1, 1, row2Insert[i], row2Display[i], row2Tooltips[i]);
             this.symbolButtons.add(sb);
             this.addRenderableWidget(sb);
         }
@@ -298,64 +292,37 @@ public class BlueprintScreen extends Screen {
                 "block.signbuilder.symbol_bitcoin"
         };
         for (int i = 0; i < row3Insert.length; i++) {
-            SymbolButton sb = new SymbolButton(0, 0, this.symbolSize, scaledY(SYMBOL_SIZE), row3Insert[i], row3Display[i], row3Tooltips[i]);
+            SymbolButton sb = new SymbolButton(0, 0, 1, 1, row3Insert[i], row3Display[i], row3Tooltips[i]);
             this.symbolButtons.add(sb);
             this.addRenderableWidget(sb);
         }
 
-        int buttonY = this.panelY + this.panelHeight - scaledY(30);
-        int buttonGap = Math.min(5, Math.max(2, contentWidth / 100));
+        for (String id : List.of("symbol_cutlery", "symbol_accessibility")) {
+            String glyph = SignBlueprintItem.getDisplayCharForBlockPath(id);
+            SymbolButton button = new SymbolButton(0, 0, 1, 1, glyph, "block.signbuilder." + id);
+            this.symbolButtons.add(button);
+            this.addRenderableWidget(button);
+        }
+
+        int settingsY = this.panelY + scaledY(184);
+        int footerY = this.panelY + scaledY(218);
+        int buttonGap = 4;
+        int settingsWidth = (contentWidth - 2 * buttonGap) / 3;
+        int footerWidth = Math.min(112, contentWidth / 3);
+        int buttonX = this.panelX + 14;
         Component undoText = Component.translatable("gui.signbuilder.blueprint.undo").withStyle(ChatFormatting.RED);
         Component sizeText = getSizeButtonText();
         Component dirText = getDirButtonText();
         Component backplateText = getBackplateButtonText();
         Component saveText = Component.translatable("gui.signbuilder.blueprint.save");
 
-        int[] buttonWidths = {
-                Math.max(42, this.font.width(undoText) + 14),
-                Math.max(50, this.font.width(sizeText) + 16),
-                Math.max(72, this.font.width(dirText) + 18),
-                Math.max(92, this.font.width(backplateText) + 18),
-                Math.max(54, this.font.width(saveText) + 16)
-        };
-        int[] minimumButtonWidths = {36, 42, 58, 74, 42};
-        int[] preferredButtonWidths = {78, 72, 112, 140, 104};
-        int availableButtonWidth = Math.max(0, contentWidth - buttonGap * 4);
-        int totalButtonWidth = 0;
-        for (int width : buttonWidths) totalButtonWidth += width;
-        while (totalButtonWidth > availableButtonWidth) {
-            boolean reduced = false;
-            for (int i = 0; i < buttonWidths.length && totalButtonWidth > availableButtonWidth; i++) {
-                if (buttonWidths[i] > minimumButtonWidths[i]) {
-                    buttonWidths[i]--;
-                    totalButtonWidth--;
-                    reduced = true;
-                }
-            }
-            if (!reduced) break;
-        }
-        while (totalButtonWidth < availableButtonWidth) {
-            boolean expanded = false;
-            for (int i = 0; i < buttonWidths.length && totalButtonWidth < availableButtonWidth; i++) {
-                if (buttonWidths[i] < preferredButtonWidths[i]) {
-                    buttonWidths[i]++;
-                    totalButtonWidth++;
-                    expanded = true;
-                }
-            }
-            if (!expanded) break;
-        }
-
-        int buttonX = this.panelX + (this.panelWidth - totalButtonWidth - buttonGap * 4) / 2;
-
-        BlueprintActionButton undoButton = new BlueprintActionButton(buttonX, buttonY, buttonWidths[0], undoText, 0xFFE06A70, false, () -> {
+        BlueprintActionButton undoButton = new BlueprintActionButton(buttonX, footerY, footerWidth, undoText, 0xFFE06A70, false, () -> {
             ModMessages.sendToServer(new BlueprintUndoC2SPacket());
             this.onClose();
         });
         this.addRenderableWidget(undoButton);
 
-        buttonX += buttonWidths[0] + buttonGap;
-        this.sizeButton = new BlueprintActionButton(buttonX, buttonY, buttonWidths[1], sizeText, getSizeAccent(), true, () -> {
+        this.sizeButton = new BlueprintActionButton(buttonX, settingsY, settingsWidth, sizeText, getSizeAccent(), true, () -> {
             if (this.activeTab == 0) {
                 this.size = (this.size % 3) + 1;
                 sizeButtonRefresh();
@@ -366,8 +333,8 @@ public class BlueprintScreen extends Screen {
         });
         this.addRenderableWidget(this.sizeButton);
 
-        buttonX += buttonWidths[1] + buttonGap;
-        this.dirButton = new BlueprintActionButton(buttonX, buttonY, buttonWidths[2], dirText, getDirAccent(), this.activeTab == 0 ? this.isVertical : this.isBannerMode, () -> {
+        buttonX += settingsWidth + buttonGap;
+        this.dirButton = new BlueprintActionButton(buttonX, settingsY, settingsWidth, dirText, getDirAccent(), this.activeTab == 0 ? this.isVertical : this.isBannerMode, () -> {
             if (this.activeTab == 0) {
                 this.isVertical = !this.isVertical;
             } else {
@@ -396,16 +363,15 @@ public class BlueprintScreen extends Screen {
         });
         this.addRenderableWidget(this.dirButton);
 
-        buttonX += buttonWidths[2] + buttonGap;
-        this.backplateButton = new BlueprintActionButton(buttonX, buttonY, buttonWidths[3], backplateText, getBackplateAccent(), this.withBackplate, () -> {
+        buttonX += settingsWidth + buttonGap;
+        this.backplateButton = new BlueprintActionButton(buttonX, settingsY, this.panelX + this.panelWidth - 14 - buttonX, backplateText, getBackplateAccent(), this.withBackplate, () -> {
             this.withBackplate = !this.withBackplate;
             backplateButtonRefresh();
             updateTabWidgets();
         });
         this.addRenderableWidget(this.backplateButton);
 
-        buttonX += buttonWidths[3] + buttonGap;
-        this.saveButton = new BlueprintActionButton(buttonX, buttonY, buttonWidths[4], saveText, 0xFF79D67D, false, this::onClose);
+        this.saveButton = new BlueprintActionButton(this.panelX + this.panelWidth - 14 - footerWidth, footerY, footerWidth, saveText, 0xFF79D67D, true, this::onClose);
         this.addRenderableWidget(this.saveButton);
 
         updateTabWidgets();
@@ -425,8 +391,8 @@ public class BlueprintScreen extends Screen {
         if (isNormal) {
             if (!this.withBackplate) {
                 if (this.textField != null) {
-                    this.textField.x = inputX + 7;
-                    this.textField.y = inputY + textOffsetY;
+                    this.textField.setX(inputX + 7);
+                    this.textField.setY(inputY + textOffsetY);
                     this.textField.setWidth(Math.max(0, contentWidth - 14));
                     this.textField.visible = true;
                 }
@@ -437,21 +403,21 @@ public class BlueprintScreen extends Screen {
                 int copyBtnW = 24;
                 int halfW = Math.max(40, (contentWidth - copyBtnW - gap * 2) / 2);
                 if (this.textField != null) {
-                    this.textField.x = inputX + 7;
-                    this.textField.y = inputY + textOffsetY;
+                    this.textField.setX(inputX + 7);
+                    this.textField.setY(inputY + textOffsetY);
                     this.textField.setWidth(Math.max(0, halfW - 14));
                     this.textField.visible = true;
                 }
                 if (this.copyNormalButton != null) {
-                    this.copyNormalButton.x = inputX + halfW + gap;
-                    this.copyNormalButton.y = inputY;
+                    this.copyNormalButton.setX(inputX + halfW + gap);
+                    this.copyNormalButton.setY(inputY);
                     this.copyNormalButton.setWidth(copyBtnW);
                     this.copyNormalButton.visible = true;
                 }
                 if (this.backTextField != null) {
                     int backX = inputX + halfW + gap + copyBtnW + gap;
-                    this.backTextField.x = backX + 7;
-                    this.backTextField.y = inputY + textOffsetY;
+                    this.backTextField.setX(backX + 7);
+                    this.backTextField.setY(inputY + textOffsetY);
                     this.backTextField.setWidth(Math.max(0, halfW - 14));
                     this.backTextField.visible = true;
                 }
@@ -473,14 +439,14 @@ public class BlueprintScreen extends Screen {
             int gridInputW = rightW - clearBtnW - 6;
 
             if (this.clearGridButton != null) {
-                this.clearGridButton.x = rightX + gridInputW + 6;
-                this.clearGridButton.y = inputY;
+                this.clearGridButton.setX(rightX + gridInputW + 6);
+                this.clearGridButton.setY(inputY);
                 this.clearGridButton.visible = true;
             }
 
             if (this.gridTextField != null) {
-                this.gridTextField.x = rightX + 6;
-                this.gridTextField.y = inputY + textOffsetY;
+                this.gridTextField.setX(rightX + 6);
+                this.gridTextField.setY(inputY + textOffsetY);
                 this.gridTextField.setWidth(Math.max(0, gridInputW - 12));
                 this.gridTextField.visible = true;
             }
@@ -495,49 +461,25 @@ public class BlueprintScreen extends Screen {
     }
 
     private void positionSymbolButtons() {
-        int r1Count = 19;
-        int r2Count = 19;
-        int r3Count = 20;
-
-        int row1Y, row2Y, row3Y;
-        int row1X, row2X, row3X;
-
-        if (this.activeTab == 0) {
-            row1Y = this.panelY + scaledY(80);
-            row2Y = this.panelY + scaledY(104);
-            row3Y = this.panelY + scaledY(128);
-
-            row1X = this.width / 2 - getSymbolRowWidth(r1Count) / 2;
-            row2X = this.width / 2 - getSymbolRowWidth(r2Count) / 2;
-            row3X = this.width / 2 - getSymbolRowWidth(r3Count) / 2;
-        } else {
-            row1Y = this.panelY + scaledY(78);
-            row2Y = this.panelY + scaledY(102);
-            row3Y = this.panelY + scaledY(126);
-
-            int rightX = this.panelX + 106;
-            int rightW = this.panelWidth - 120;
-            row1X = rightX + Math.max(0, (rightW - getSymbolRowWidth(r1Count)) / 2);
-            row2X = rightX + Math.max(0, (rightW - getSymbolRowWidth(r2Count)) / 2);
-            row3X = rightX + Math.max(0, (rightW - getSymbolRowWidth(r3Count)) / 2);
+        int paletteX = symbolPaletteX();
+        int availableWidth = this.panelX + this.panelWidth - 14 - paletteX;
+        int columns = Math.max(1, Math.min(20, (availableWidth + SYMBOL_GAP) / 13));
+        int rows = (this.symbolButtons.size() + columns - 1) / columns;
+        int buttonWidth = (availableWidth - (columns - 1) * SYMBOL_GAP) / columns;
+        int paletteHeight = scaledY(174) - scaledY(101);
+        int rowHeight = Math.max(1, paletteHeight / Math.max(1, rows));
+        int buttonHeight = Math.max(1, rowHeight - 2);
+        for (int i = 0; i < this.symbolButtons.size(); i++) {
+            SymbolButton button = this.symbolButtons.get(i);
+            button.setX(paletteX + i % columns * (buttonWidth + SYMBOL_GAP));
+            button.setY(this.panelY + scaledY(101) + i / columns * rowHeight);
+            button.setWidth(buttonWidth);
+            button.resizeHeight(buttonHeight);
         }
+    }
 
-        int btnIdx = 0;
-        for (int i = 0; i < r1Count && btnIdx < this.symbolButtons.size(); i++, btnIdx++) {
-            SymbolButton sb = this.symbolButtons.get(btnIdx);
-            sb.x = row1X + i * (this.symbolSize + SYMBOL_GAP);
-            sb.y = row1Y;
-        }
-        for (int i = 0; i < r2Count && btnIdx < this.symbolButtons.size(); i++, btnIdx++) {
-            SymbolButton sb = this.symbolButtons.get(btnIdx);
-            sb.x = row2X + i * (this.symbolSize + SYMBOL_GAP);
-            sb.y = row2Y;
-        }
-        for (int i = 0; i < r3Count && btnIdx < this.symbolButtons.size(); i++, btnIdx++) {
-            SymbolButton sb = this.symbolButtons.get(btnIdx);
-            sb.x = row3X + i * (this.symbolSize + SYMBOL_GAP);
-            sb.y = row3Y;
-        }
+    private int symbolPaletteX() {
+        return this.panelX + (this.activeTab == 0 ? 14 : 106);
     }
 
     private void switchTab(int tab) {
@@ -801,9 +743,6 @@ public class BlueprintScreen extends Screen {
         this.backplateButton.setActive(this.withBackplate);
     }
 
-    private int getSymbolRowWidth(int count) {
-        return count * this.symbolSize + Math.max(0, count - 1) * SYMBOL_GAP;
-    }
 
     private Component getSizeButtonText() {
         if (this.activeTab == 1) {
@@ -883,7 +822,7 @@ public class BlueprintScreen extends Screen {
             } else {
                 modeComp = Component.translatable("gui.signbuilder.blueprint.mode_single");
             }
-            return Component.literal("Grid " + this.gridSize + "x" + this.gridSize + "  \u00B7  ")
+            return Component.literal(this.gridSize + "×" + this.gridSize + "  \u00B7  ")
                     .append(modeComp)
                     .append(Component.literal("  \u00B7  "))
                     .append(Component.translatable("block.signbuilder.backplate"))
@@ -899,15 +838,29 @@ public class BlueprintScreen extends Screen {
     }
 
     @Override
-    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-        render(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        GuiGraphics.flushTooltip();
+    public void renderBackground(GuiGraphics guiGraphics) {
     }
 
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics.pose());
+        this.renderBackground(guiGraphics);
         SignBuilderUi.drawPanel(guiGraphics, this.panelX, this.panelY, this.panelWidth, this.panelHeight);
-        SignBuilderUi.drawHeader(guiGraphics, this.font, this.panelX + 1, this.panelY + 1, this.panelWidth - 2, this.title, getHeaderDetail());
+        SignBuilderUi.drawHeader(guiGraphics, this.font, this.panelX + 1, this.panelY + 1, this.panelWidth - 2, scaledY(24), this.title, getHeaderDetail(), SignBuilderUi.ACCENT);
+
+        int paletteX = symbolPaletteX();
+        int paletteWidth = this.panelX + this.panelWidth - 14 - paletteX;
+        SignBuilderUi.drawInset(guiGraphics, paletteX - 4, this.panelY + scaledY(82),
+                paletteWidth + 8, scaledY(95), false);
+        SignBuilderUi.drawSectionLabel(guiGraphics, font, Component.translatable("gui.signbuilder.blueprint.symbols"),
+                paletteX, this.panelY + scaledY(87), paletteWidth);
+        SignBuilderUi.drawInset(guiGraphics, this.panelX + 10, this.panelY + scaledY(181),
+                this.panelWidth - 20, scaledY(26), false);
+        guiGraphics.fill(this.panelX + 10, this.panelY + scaledY(211),
+                this.panelX + this.panelWidth - 10, this.panelY + scaledY(211) + 1, 0xFF405164);
+        if (this.activeTab == 1) {
+            SignBuilderUi.drawInset(guiGraphics, this.panelX + 11, this.panelY + scaledY(42),
+                    84, scaledY(110), false);
+        }
 
         int contentX = this.panelX + 14;
         int contentWidth = Math.max(0, this.panelWidth - 28);
@@ -917,38 +870,28 @@ public class BlueprintScreen extends Screen {
         if (this.activeTab == 0) {
             if (!this.withBackplate) {
                 Component prompt = Component.translatable("gui.signbuilder.blueprint.prompt");
-                SignBuilderUi.drawSectionLabel(guiGraphics, this.font, prompt, contentX, this.panelY + scaledY(44), contentWidth);
-
                 String characterCount = this.textField.getValue().length() + "/32";
-                guiGraphics.drawString(this.font, characterCount, contentX + contentWidth - this.font.width(characterCount), this.panelY + scaledY(44), SignBuilderUi.MUTED, true);
+                SignBuilderUi.drawLabeledSection(guiGraphics, this.font, prompt, characterCount, contentX, this.panelY + scaledY(44), contentWidth);
 
                 int inputX = contentX;
-                guiGraphics.fillGradient(inputX, inputY, inputX + contentWidth, inputY + inputH, 0xFF141A22, 0xFF1B232D);
-                guiGraphics.renderOutline(inputX, inputY, contentWidth, inputH, this.textField.isFocused() ? SignBuilderUi.ACCENT : 0xFF596675);
-                guiGraphics.renderOutline(inputX + 2, inputY + scaledY(2), contentWidth - 4, inputH - scaledY(4), 0x443F4B5A);
+                SignBuilderUi.drawInset(guiGraphics, inputX, inputY, contentWidth, inputH, this.textField.isFocused());
             } else {
                 int gap = 8;
                 int copyBtnW = 24;
                 int halfW = Math.max(40, (contentWidth - copyBtnW - gap * 2) / 2);
 
                 Component frontPrompt = Component.translatable("gui.signbuilder.blueprint.side_front");
-                SignBuilderUi.drawSectionLabel(guiGraphics, this.font, frontPrompt, contentX, this.panelY + scaledY(44), halfW);
                 String frontCount = this.textField.getValue().length() + "/32";
-                guiGraphics.drawString(this.font, frontCount, contentX + halfW - this.font.width(frontCount), this.panelY + scaledY(44), SignBuilderUi.MUTED, true);
+                SignBuilderUi.drawLabeledSection(guiGraphics, this.font, frontPrompt, frontCount, contentX, this.panelY + scaledY(44), halfW);
 
-                guiGraphics.fillGradient(contentX, inputY, contentX + halfW, inputY + inputH, 0xFF141A22, 0xFF1B232D);
-                guiGraphics.renderOutline(contentX, inputY, halfW, inputH, this.textField.isFocused() ? SignBuilderUi.ACCENT : 0xFF596675);
-                guiGraphics.renderOutline(contentX + 2, inputY + scaledY(2), halfW - 4, inputH - scaledY(4), 0x443F4B5A);
+                SignBuilderUi.drawInset(guiGraphics, contentX, inputY, halfW, inputH, this.textField.isFocused());
 
                 int backX = contentX + halfW + gap + copyBtnW + gap;
                 Component backPrompt = Component.translatable("gui.signbuilder.blueprint.side_back");
-                SignBuilderUi.drawSectionLabel(guiGraphics, this.font, backPrompt, backX, this.panelY + scaledY(44), halfW);
                 String backCount = this.backTextField.getValue().length() + "/32";
-                guiGraphics.drawString(this.font, backCount, backX + halfW - this.font.width(backCount), this.panelY + scaledY(44), SignBuilderUi.MUTED, true);
+                SignBuilderUi.drawLabeledSection(guiGraphics, this.font, backPrompt, backCount, backX, this.panelY + scaledY(44), halfW);
 
-                guiGraphics.fillGradient(backX, inputY, backX + halfW, inputY + inputH, 0xFF141A22, 0xFF1B232D);
-                guiGraphics.renderOutline(backX, inputY, halfW, inputH, this.backTextField.isFocused() ? 0xFFFFB347 : 0xFF596675);
-                guiGraphics.renderOutline(backX + 2, inputY + scaledY(2), halfW - 4, inputH - scaledY(4), 0x443F4B5A);
+                SignBuilderUi.drawInset(guiGraphics, backX, inputY, halfW, inputH, this.backTextField.isFocused());
             }
         } else {
             int rightX = this.panelX + 106;
@@ -957,7 +900,6 @@ public class BlueprintScreen extends Screen {
             int gridInputW = rightW - clearBtnW - 6;
 
             Component prompt = Component.translatable("gui.signbuilder.blueprint.grid_text");
-            SignBuilderUi.drawSectionLabel(guiGraphics, this.font, prompt, rightX, this.panelY + scaledY(44), rightW);
 
             String characterCount;
             if (this.isBannerMode) {
@@ -968,16 +910,14 @@ public class BlueprintScreen extends Screen {
                 int len = this.gridTextField != null ? this.gridTextField.getValue().length() : 0;
                 characterCount = len + "/" + (this.gridSize * this.gridSize);
             }
-            guiGraphics.drawString(this.font, characterCount, rightX + rightW - this.font.width(characterCount), this.panelY + scaledY(44), SignBuilderUi.MUTED, true);
+            SignBuilderUi.drawLabeledSection(guiGraphics, this.font, prompt, characterCount, rightX, this.panelY + scaledY(44), rightW);
 
-            guiGraphics.fillGradient(rightX, inputY, rightX + gridInputW, inputY + inputH, 0xFF141A22, 0xFF1B232D);
-            guiGraphics.renderOutline(rightX, inputY, gridInputW, inputH, (this.gridTextField != null && this.gridTextField.isFocused()) ? 0xFF57C8D9 : 0xFF596675);
-            guiGraphics.renderOutline(rightX + 2, inputY + scaledY(2), gridInputW - 4, inputH - scaledY(4), 0x443F4B5A);
+            SignBuilderUi.drawInset(guiGraphics, rightX, inputY, gridInputW, inputH, this.gridTextField != null && this.gridTextField.isFocused());
 
             renderVisualGrid(guiGraphics, mouseX, mouseY);
         }
 
-        super.render(guiGraphics.pose(), mouseX, mouseY, partialTick);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     private void renderVisualGrid(GuiGraphics guiGraphics, int mouseX, int mouseY) {
@@ -1331,7 +1271,9 @@ public class BlueprintScreen extends Screen {
         return Math.max(1, Math.round(value * this.layoutScaleY));
     }
 
-    private class SymbolButton extends AbstractButton {
+    private class SymbolButton extends com.boran.signbuilder.client.gui.GuiButton {
+        void resizeHeight(int height) { this.height = height; }
+
         private final String insertText;
 
         private SymbolButton(int x, int y, int width, int height, String insert, String tooltipKey) {
@@ -1346,34 +1288,15 @@ public class BlueprintScreen extends Screen {
             }
         }
 
-        private Tooltip tooltip;
-
-        public void setTooltip(Tooltip tooltip) {
-            this.tooltip = tooltip;
-        }
-
         @Override
-        public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-            renderWidget(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        }
-
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int x = this.x;
-            int y = this.y;
+            int x = this.getX();
+            int y = this.getY();
             boolean hovered = this.isHoveredOrFocused();
 
-            graphics.fillGradient(x, y, x + this.width, y + this.height,
-                    hovered ? 0xFF465260 : 0xFF303844,
-                    hovered ? 0xFF29323D : 0xFF1C222A);
-            graphics.renderOutline(x, y, this.width, this.height,
-                    hovered ? SignBuilderUi.ACCENT : 0xFF596675);
-            graphics.renderOutline(x + 1, y + 1, this.width - 2, this.height - 2, 0x3328323E);
-
-            int textY = y + (this.height - 8) / 2;
-            SignBuilderUi.drawCenteredStringNoShadow(graphics, BlueprintScreen.this.font, this.getMessage(), x + this.width / 2, textY, hovered ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
-            if (hovered && this.tooltip != null) {
-                graphics.renderTooltip(BlueprintScreen.this.font, this.tooltip.getMessage(), mouseX, mouseY);
-            }
+            SignBuilderUi.drawControl(graphics, x, y, width, height, SignBuilderUi.ACCENT, false, hovered, active);
+            SignBuilderUi.drawControlLabel(graphics, BlueprintScreen.this.font, getMessage(), x, y, width, height,
+                    hovered ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
         }
 
         @Override
@@ -1383,12 +1306,12 @@ public class BlueprintScreen extends Screen {
         }
 
         @Override
-        public void updateNarration(NarrationElementOutput narrationElementOutput) {
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
             this.defaultButtonNarrationText(narrationElementOutput);
         }
     }
 
-    private class BlueprintActionButton extends AbstractButton {
+    private class BlueprintActionButton extends com.boran.signbuilder.client.gui.GuiButton {
         private final Runnable action;
         private int accentColor;
         private boolean active;
@@ -1404,35 +1327,14 @@ public class BlueprintScreen extends Screen {
             this(x, y, width, scaledY(20), message, accentColor, active, action);
         }
 
-        private Tooltip tooltip;
-
-        public void setTooltip(Tooltip tooltip) {
-            this.tooltip = tooltip;
-        }
-
         @Override
-        public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-            renderWidget(new GuiGraphics(poseStack), mouseX, mouseY, partialTick);
-        }
-
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int x = this.x;
-            int y = this.y;
+            int x = this.getX();
+            int y = this.getY();
 
-            graphics.fillGradient(x, y, x + this.width, y + this.height,
-                    this.isHoveredOrFocused() ? 0xFF465260 : 0xFF303844,
-                    0xFF1C222A);
-            graphics.renderOutline(x, y, this.width, this.height,
-                    this.active ? this.accentColor : (this.isHoveredOrFocused() ? 0xFF8FA1B3 : 0xFF596675));
-            graphics.renderOutline(x + 1, y + 1, this.width - 2, this.height - 2,
-                    this.active ? (0x55000000 | (this.accentColor & 0x00FFFFFF)) : 0x3328323E);
-
-            int textY = y + (this.height - 8) / 2;
-            int textColor = this.active ? 0xFFFFFFFF : (this.isHoveredOrFocused() ? 0xFFEEEEEE : SignBuilderUi.TEXT);
-            SignBuilderUi.drawCenteredStringNoShadow(graphics, BlueprintScreen.this.font, this.getMessage(), x + this.width / 2, textY, textColor);
-            if ((this.isHoveredOrFocused() || this.active) && this.tooltip != null) {
-                graphics.renderTooltip(Minecraft.getInstance().font, this.tooltip.getMessage(), mouseX, mouseY);
-            }
+            SignBuilderUi.drawControl(graphics, x, y, width, height, accentColor, this.active, isHoveredOrFocused(), super.active);
+            SignBuilderUi.drawControlLabel(graphics, BlueprintScreen.this.font, getMessage(), x, y, width, height,
+                    this.active ? SignBuilderUi.TEXT : SignBuilderUi.MUTED);
         }
 
         @Override
@@ -1449,7 +1351,7 @@ public class BlueprintScreen extends Screen {
         }
 
         @Override
-        public void updateNarration(NarrationElementOutput narrationElementOutput) {
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
             this.defaultButtonNarrationText(narrationElementOutput);
         }
     }

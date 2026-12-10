@@ -1,0 +1,17 @@
+{
+  "parent": "signbuilder:block/long_signpost_arm",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  }
+}

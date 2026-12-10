@@ -140,51 +140,54 @@ public class BlueprintTextC2SPacket {
             }
 
             if (stack.getItem() instanceof SignBlueprintItem) {
-                CompoundTag tag = stack.getOrCreateTag();
-                tag.putString("BlueprintText", this.text);
-                if (!this.backText.isEmpty()) {
-                    tag.putString("BlueprintBackText", this.backText);
-                } else {
-                    tag.remove("BlueprintBackText");
-                }
-                tag.putInt("Size", this.size);
-                tag.putBoolean("Is2x2", this.is2x2);
-                tag.putBoolean("IsVertical", this.isVertical);
-                tag.putBoolean("WithBackplate", this.withBackplate);
-                tag.putBoolean("IsGridMode", this.isGridMode);
-                tag.putInt("GridSize", this.gridSize);
-                tag.putBoolean("IsBannerMode", this.isBannerMode);
-                tag.putString("GridText", this.gridText);
-                if (!this.gridBackText.isEmpty()) {
-                    tag.putString("GridBackText", this.gridBackText);
-                } else {
-                    tag.remove("GridBackText");
-                }
-                ListTag list = new ListTag();
-                if (!this.multiGridCells.isEmpty()) {
-                    for (GridCellSpec spec : this.multiGridCells) {
-                        CompoundTag cellTag = new CompoundTag();
-                        cellTag.putInt("GridSize", spec.gridSize());
-                        cellTag.putInt("Col", spec.col());
-                        cellTag.putInt("Row", spec.row());
-                        cellTag.putBoolean("IsBack", spec.isBack());
-                        cellTag.putString("Char", spec.charPath());
-                        cellTag.putInt("Index", com.boran.signbuilder.block.entity.GridSignBlockEntity.makeKey(spec.isBack(), spec.gridSize(), spec.col(), spec.row()));
-                        list.add(cellTag);
+                com.boran.signbuilder.util.SignItemData.update(stack, t -> {
+                    t.remove(com.boran.signbuilder.item.ArchBlueprint.MODE);
+                    com.boran.signbuilder.item.ArchBlueprint.reset(t);
+                    t.putString("BlueprintText", this.text);
+                    if (!this.backText.isEmpty()) {
+                        t.putString("BlueprintBackText", this.backText);
+                    } else {
+                        t.remove("BlueprintBackText");
                     }
-                } else {
-                    for (int i = 0; i < this.gridCells.size(); i++) {
-                        CompoundTag cellTag = new CompoundTag();
-                        cellTag.putInt("GridSize", this.gridSize);
-                        cellTag.putInt("Col", i % this.gridSize);
-                        cellTag.putInt("Row", i / this.gridSize);
-                        cellTag.putBoolean("IsBack", false);
-                        cellTag.putString("Char", this.gridCells.get(i));
-                        cellTag.putInt("Index", i);
-                        list.add(cellTag);
+                    t.putInt("Size", this.size);
+                    t.putBoolean("Is2x2", this.is2x2);
+                    t.putBoolean("IsVertical", this.isVertical);
+                    t.putBoolean("WithBackplate", this.withBackplate);
+                    t.putBoolean("IsGridMode", this.isGridMode);
+                    t.putInt("GridSize", this.gridSize);
+                    t.putBoolean("IsBannerMode", this.isBannerMode);
+                    t.putString("GridText", this.gridText);
+                    if (!this.gridBackText.isEmpty()) {
+                        t.putString("GridBackText", this.gridBackText);
+                    } else {
+                        t.remove("GridBackText");
                     }
-                }
-                tag.put("GridCells", list);
+                    ListTag list = new ListTag();
+                    if (!this.multiGridCells.isEmpty()) {
+                        for (GridCellSpec spec : this.multiGridCells) {
+                            CompoundTag cellTag = new CompoundTag();
+                            cellTag.putInt("GridSize", spec.gridSize());
+                            cellTag.putInt("Col", spec.col());
+                            cellTag.putInt("Row", spec.row());
+                            cellTag.putBoolean("IsBack", spec.isBack());
+                            cellTag.putString("Char", spec.charPath());
+                            cellTag.putInt("Index", com.boran.signbuilder.block.entity.GridSignBlockEntity.makeKey(spec.isBack(), spec.gridSize(), spec.col(), spec.row()));
+                            list.add(cellTag);
+                        }
+                    } else {
+                        for (int i = 0; i < this.gridCells.size(); i++) {
+                            CompoundTag cellTag = new CompoundTag();
+                            cellTag.putInt("GridSize", this.gridSize);
+                            cellTag.putInt("Col", i % this.gridSize);
+                            cellTag.putInt("Row", i / this.gridSize);
+                            cellTag.putBoolean("IsBack", false);
+                            cellTag.putString("Char", this.gridCells.get(i));
+                            cellTag.putInt("Index", i);
+                            list.add(cellTag);
+                        }
+                    }
+                    t.put("GridCells", list);
+                });
             }
         }
     }

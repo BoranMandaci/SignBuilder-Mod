@@ -1,0 +1,37 @@
+{
+  "parent": "signbuilder:block/signpost_arm",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "signbuilder:item/signpost_arm_metal"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "signbuilder:item/signpost_arm_stone"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "signbuilder:item/signpost_arm_copper"
+    }
+  ]
+}

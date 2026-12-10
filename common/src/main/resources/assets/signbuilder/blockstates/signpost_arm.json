@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "signbuilder:block/signpost_arm"
+    }
+  }
+}
